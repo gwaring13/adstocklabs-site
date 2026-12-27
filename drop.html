@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Adstock | Drop Your Spend Data — Live Reallocation Sandbox</title>
+  <meta name="description" content="Upload an aggregate weekly or daily marketing spend and outcome file to spin up an interactive Adstock budget reallocation sandbox on your own numbers. Zero-PII.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#FBFBFA">
+
+  <!-- Favicon: Clean Vector SVG Monogram -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Cpath d='M6 26 L16 6' stroke='%230F5132' stroke-width='3.5' stroke-linecap='round'/%3E%3Cpath d='M10.25 17.5 L19.5 17.5' stroke='%230F5132' stroke-width='3.5' stroke-linecap='round'/%3E%3Cpath d='M16 6 C 17.2 13, 19.5 21, 26.5 25.5' stroke='%23059669' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Tailwind Custom Configuration -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              DEFAULT: '#0F5132',
+              dark: '#0B3D25',
+              emerald: '#059669',
+              light: '#ECFDF5',
+              border: '#A7F3D0',
+            },
+            ivory: {
+              50: '#FBFBFA',
+              100: '#F8F9FA',
+              200: '#F3F4F6',
+            }
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          boxShadow: {
+            'subtle': '0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03)',
+            'card': '0 4px 20px -2px rgba(0, 0, 0, 0.05)',
+            'institutional': '0 20px 50px rgba(0, 0, 0, 0.04)',
+            'emerald-glow': '0 4px 20px rgba(15, 81, 50, 0.2)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #FBFBFA;
+      color: #111827;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::selection {
+      background: #A7F3D0;
+      color: #064E3B;
+    }
+
+    /* Subtle Hairline Grid Pattern */
+    .bg-grid-subtle {
+      background-image: linear-gradient(to right, rgba(0, 0, 0, 0.03) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(0, 0, 0, 0.03) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    /* Monogram SVG & Hover Interaction */
+    .nav-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.625rem;
+      text-decoration: none;
+      cursor: pointer;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .adstock-mark {
+      overflow: visible;
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      max-width: 28px;
+      max-height: 28px;
+      display: block;
+    }
+
+    @media (min-width: 640px) {
+      .adstock-mark {
+        width: 32px;
+        height: 32px;
+        max-width: 32px;
+        max-height: 32px;
+      }
+    }
+
+    .adstock-mark .growth-bar,
+    .adstock-mark .crosstie {
+      stroke: #0F5132;
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      transition: stroke 0.3s ease;
+    }
+
+    .adstock-mark .decay-curve {
+      stroke: #059669;
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      fill: none;
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.35s cubic-bezier(0.4, 0, 0.2, 1), transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .adstock-mark .tipping-curve {
+      stroke: #059669;
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      fill: none;
+      opacity: 0;
+      stroke-dasharray: 24;
+      stroke-dashoffset: 24;
+      transition: opacity 0.2s ease, stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .adstock-mark .tipping-dot {
+      fill: #059669;
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: scale(0);
+      transition: opacity 0.25s ease 0.35s, transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.35s;
+    }
+
+    .nav-logo:hover .adstock-mark .decay-curve {
+      opacity: 0;
+      transform: translateY(1px);
+    }
+
+    .nav-logo:hover .adstock-mark .tipping-curve {
+      opacity: 1;
+      stroke-dashoffset: 0;
+    }
+
+    .nav-logo:hover .adstock-mark .tipping-dot {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Accessible visually-hidden utility (keeps controls in accessibility tree) */
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    /* Form Controls — Modern Web Guidance */
+    input[type="email"],
+    select {
+      font: inherit;
+      font-size: max(1rem, 1em);
+      min-height: 48px;
+      box-sizing: border-box;
+    }
+
+    input[type="checkbox"] {
+      accent-color: #0F5132;
+    }
+
+    input:focus-visible,
+    select:focus-visible,
+    button:focus-visible,
+    a:focus-visible {
+      outline: 2px solid #0F5132;
+      outline-offset: 2px;
+    }
+
+    /* File input keyboard focus indicator on dropzone */
+    .dropzone-wrapper:has(input[type="file"]:focus-visible) .dropzone-surface {
+      outline: 2px solid #0F5132;
+      outline-offset: 2px;
+      border-color: #0F5132;
+    }
+
+    /* Post-interaction validation styling (:user-invalid with fallback) */
+    .field-error-msg {
+      display: none;
+    }
+
+    :is(input:user-invalid, input.user-invalid-fallback) {
+      border-color: #DC2626 !important;
+      background-color: #FEF2F2 !important;
+    }
+
+    :is(input:user-invalid, input.user-invalid-fallback) + .field-error-msg {
+      display: flex;
+    }
+
+    /* Dropzone active drag state */
+    .dropzone-active {
+      border-color: #059669 !important;
+      background-color: #ECFDF5 !important;
+    }
+
+    /* Custom select arrow without breaking native semantics */
+    .select-native {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234B5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.875rem center;
+      padding-right: 2.75rem;
+    }
+
+    /* Indeterminate subtle shimmer for active calibration bar */
+    @keyframes pulse-bar {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+    .animate-pulse-bar {
+      animation: pulse-bar 1.8s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .animate-spin,
+      .animate-pulse,
+      .animate-pulse-bar {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-ivory-50 text-gray-900 antialiased bg-grid-subtle">
+
+  <!-- Minimal Header (No main navbar link to /drop; logo links home) -->
+  <header class="sticky top-0 z-40 w-full backdrop-blur-md bg-ivory-50/90 border-b border-gray-200/80 pt-[env(safe-area-inset-top,0px)]">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <a href="/" class="nav-logo inline-flex items-center gap-2.5 flex-shrink-0 group" aria-label="Adstock Home">
+          <svg width="28" height="28" viewBox="0 0 32 32" class="adstock-mark w-7 h-7 sm:w-8 sm:h-8 flex-shrink-0 transition-transform duration-200 group-hover:scale-105" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path class="growth-bar" d="M 6 26 L 16 6" />
+            <path class="crosstie" d="M 10.25 17.5 L 19.5 17.5" />
+            <path class="decay-curve" d="M 16 6 C 17.2 13, 19.5 21, 26.5 25.5" />
+            <path class="tipping-curve" d="M 10.25 17.5 C 13 11.5, 18 10.5, 26.5 10.5" />
+            <circle class="tipping-dot" cx="18" cy="10.8" r="2.2" />
+          </svg>
+          <span class="font-extrabold text-xl tracking-tight text-gray-950 select-none">
+            Adstock
+          </span>
+        </a>
+
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/90 text-xs font-mono font-semibold text-brand">
+          <span class="w-1.5 h-1.5 rounded-full bg-brand-emerald" aria-hidden="true"></span>
+          <span>Live Sandbox Drop</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
+
+    <!-- Step Progress Indicator -->
+    <nav aria-label="Sandbox setup progress" class="mb-8 sm:mb-10">
+      <ol class="grid grid-cols-3 gap-2 sm:gap-4" id="step-tracker">
+        <li id="tracker-step-1" aria-current="step" class="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-brand/30 shadow-subtle">
+          <span class="step-badge w-6 h-6 rounded-full bg-brand text-white text-xs font-mono font-bold flex items-center justify-center shrink-0">1</span>
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-gray-950 truncate">Upload Data</div>
+            <div class="text-[11px] text-gray-500 hidden sm:block truncate">CSV or Excel</div>
+          </div>
+        </li>
+        <li id="tracker-step-2" class="flex items-center gap-2.5 p-3 rounded-xl bg-white/60 border border-gray-200/80 text-gray-500">
+          <span class="step-badge w-6 h-6 rounded-full bg-gray-200 text-gray-600 text-xs font-mono font-bold flex items-center justify-center shrink-0">2</span>
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-gray-600 truncate">Confirm Columns</div>
+            <div class="text-[11px] text-gray-400 hidden sm:block truncate">Target &amp; channels</div>
+          </div>
+        </li>
+        <li id="tracker-step-3" class="flex items-center gap-2.5 p-3 rounded-xl bg-white/60 border border-gray-200/80 text-gray-500">
+          <span class="step-badge w-6 h-6 rounded-full bg-gray-200 text-gray-600 text-xs font-mono font-bold flex items-center justify-center shrink-0">3</span>
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-gray-600 truncate">Calibrate &amp; Launch</div>
+            <div class="text-[11px] text-gray-400 hidden sm:block truncate">Live sandbox</div>
+          </div>
+        </li>
+      </ol>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- STEP 1: UPLOAD SURFACE -->
+    <!-- ===================================================================== -->
+    <section id="step-1" aria-labelledby="step-1-heading">
+      <div class="text-center mb-8">
+        <h1 id="step-1-heading" tabindex="-1" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-950 leading-tight focus:outline-none">
+          Spin up a live reallocation demo on your own spend data.
+        </h1>
+        <p class="mt-3 text-base sm:text-lg text-gray-600 leading-relaxed max-w-2xl mx-auto">
+          Drop a weekly or daily marketing spend and outcome file. In under a minute, Adstock calibrates your diminishing returns curves and opens an interactive budget optimizer built on your numbers.
+        </p>
+      </div>
+
+      <!-- Main Card -->
+      <div class="bg-white border border-gray-200/80 shadow-institutional rounded-2xl p-6 sm:p-8 space-y-6">
+
+        <!-- Prominent Zero-PII Trust Callout directly above the form/dropzone -->
+        <div class="flex items-start gap-3 p-4 rounded-xl bg-emerald-50/85 border border-emerald-200 text-emerald-950">
+          <div class="w-9 h-9 rounded-lg bg-white border border-emerald-200/80 text-brand flex items-center justify-center shrink-0 mt-0.5 shadow-subtle">
+            <i data-lucide="shield-check" class="w-5 h-5" aria-hidden="true"></i>
+          </div>
+          <div class="text-sm leading-relaxed">
+            <span class="font-bold text-brand block sm:inline">Zero-PII.</span>
+            Aggregate weekly/daily spend and outcome counts only. Files are automatically purged after 30 days.
+          </div>
+        </div>
+
+        <!-- Global Error Alert for Step 1 (File size, PII rejection, network/API errors) -->
+        <div id="step-1-error" role="alert" class="hidden rounded-xl border border-red-200 bg-red-50/90 p-4 text-sm text-red-900">
+          <div class="flex items-start gap-3">
+            <i data-lucide="alert-octagon" class="w-5 h-5 text-red-600 shrink-0 mt-0.5" aria-hidden="true"></i>
+            <div class="space-y-1.5 min-w-0 flex-1">
+              <div id="step-1-error-title" class="font-bold text-red-950">Unable to process file</div>
+              <p id="step-1-error-detail" class="text-red-800 leading-relaxed"></p>
+              <div id="step-1-error-columns" class="hidden pt-1 flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+        </div>
+
+        <form id="upload-form" method="POST" action="https://app.adstocklabs.com/api/drop/parse" enctype="multipart/form-data" aria-labelledby="step-1-heading" novalidate class="space-y-6">
+
+          <!-- Work Email Field -->
+          <div class="space-y-1.5">
+            <label for="work-email" class="block text-sm font-semibold text-gray-900">
+              Work email <span class="text-brand" aria-hidden="true">*</span>
+            </label>
+            <span id="email-hint" class="block text-xs text-gray-500">
+              Used to scope your private sandbox session link.
+            </span>
+            <input
+              type="email"
+              id="work-email"
+              name="email"
+              required
+              autocomplete="email"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              enterkeyhint="next"
+              placeholder="name@company.com"
+              aria-describedby="email-hint"
+              data-error="email-error"
+              class="w-full rounded-xl bg-ivory-50 border border-gray-300 px-4 py-3 text-gray-900 placeholder:text-gray-400 focus:border-brand focus:bg-white transition-colors"
+            >
+            <div id="email-error" class="field-error-msg items-center gap-1.5 text-xs font-medium text-red-700 pt-1">
+              <span role="img" aria-label="Error">!</span>
+              <span>Please enter a valid work email address (e.g., name@company.com).</span>
+            </div>
+          </div>
+
+          <!-- Drag-and-Drop File Input -->
+          <div class="space-y-1.5 dropzone-wrapper">
+            <span class="block text-sm font-semibold text-gray-900">
+              Marketing spend &amp; outcome file <span class="text-brand" aria-hidden="true">*</span>
+            </span>
+            <span id="file-hint" class="block text-xs text-gray-500">
+              Accepted formats: <span class="font-mono text-gray-700">.csv</span>, <span class="font-mono text-gray-700">.xlsx</span>, <span class="font-mono text-gray-700">.xls</span> &middot; Max size <span class="font-mono text-gray-700">5 MB</span>
+            </span>
+
+            <!-- Native File Input (visually hidden, remains keyboard & screen-reader accessible) -->
+            <input
+              type="file"
+              id="data-file"
+              name="file"
+              accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              aria-describedby="file-hint"
+              class="visually-hidden"
+            >
+
+            <!-- Dropzone Surface -->
+            <label
+              for="data-file"
+              id="dropzone-label"
+              class="dropzone-surface mt-1.5 flex flex-col items-center justify-center text-center rounded-2xl border-2 border-dashed border-gray-300 bg-ivory-50 hover:bg-emerald-50/40 hover:border-brand/60 px-6 py-10 cursor-pointer transition-all"
+            >
+              <div class="w-12 h-12 rounded-xl bg-white border border-gray-200/90 text-brand flex items-center justify-center mb-3 shadow-subtle">
+                <i data-lucide="upload-cloud" class="w-6 h-6" aria-hidden="true"></i>
+              </div>
+              <span class="text-sm font-bold text-gray-900">
+                Drag and drop your spreadsheet here, or <span class="text-brand underline underline-offset-2">browse files</span>
+              </span>
+              <span class="mt-1.5 text-xs text-gray-500">
+                Include a date column, channel spend columns, and a revenue or conversion column.
+              </span>
+            </label>
+
+            <!-- Selected File Pill -->
+            <div id="selected-file-card" class="hidden mt-3 flex items-center justify-between gap-3 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-lg bg-white border border-emerald-200 text-brand flex items-center justify-center shrink-0">
+                  <i data-lucide="file-spreadsheet" class="w-5 h-5" aria-hidden="true"></i>
+                </div>
+                <div class="min-w-0">
+                  <div id="selected-file-name" class="text-sm font-semibold text-gray-950 truncate"></div>
+                  <div id="selected-file-meta" class="text-xs font-mono text-emerald-800"></div>
+                </div>
+              </div>
+              <button
+                type="button"
+                id="clear-file-btn"
+                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-700 hover:text-red-700 hover:bg-white border border-transparent hover:border-red-200 transition-colors shrink-0 min-h-[36px]"
+                aria-label="Remove selected file"
+              >
+                <i data-lucide="x" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                <span>Remove</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Submit Button -->
+          <div class="pt-2">
+            <button
+              type="submit"
+              id="upload-submit-btn"
+              class="w-full inline-flex items-center justify-center gap-2.5 px-6 py-3.5 min-h-[52px] rounded-xl font-bold text-base text-white bg-brand hover:bg-brand-dark shadow-emerald-glow transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <span id="upload-btn-label">Inspect Columns &amp; Continue</span>
+              <span id="upload-btn-arrow" class="inline-flex"><i data-lucide="arrow-right" class="w-4 h-4 stroke-[2.5]" aria-hidden="true"></i></span>
+              <span id="upload-btn-spinner" class="hidden inline-flex"><i data-lucide="loader-2" class="w-4 h-4 animate-spin" aria-hidden="true"></i></span>
+            </button>
+          </div>
+
+        </form>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- STEP 2: COLUMN MAPPING CONFIRMATION -->
+    <!-- ===================================================================== -->
+    <section id="step-2" hidden aria-labelledby="step-2-heading">
+      <div class="text-center mb-8">
+        <h2 id="step-2-heading" tabindex="-1" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-950 leading-tight focus:outline-none">
+          Confirm your column mapping
+        </h2>
+        <p class="mt-3 text-base text-gray-600 leading-relaxed max-w-2xl mx-auto">
+          Verify the outcome metric you want to optimize and uncheck any non-media columns before launching calibration.
+        </p>
+      </div>
+
+      <div class="bg-white border border-gray-200/80 shadow-institutional rounded-2xl p-6 sm:p-8 space-y-6">
+
+        <!-- Summary Banner -->
+        <div class="p-4 sm:p-5 rounded-xl bg-emerald-50/85 border border-emerald-200 flex items-start gap-3">
+          <div class="w-9 h-9 rounded-lg bg-white border border-emerald-200/80 text-brand flex items-center justify-center shrink-0 mt-0.5 shadow-subtle">
+            <i data-lucide="check-circle-2" class="w-5 h-5" aria-hidden="true"></i>
+          </div>
+          <p id="mapping-summary-banner" class="text-sm sm:text-base text-emerald-950 font-medium leading-relaxed">
+            <!-- Populated dynamically -->
+          </p>
+        </div>
+
+        <!-- Step 2 Error Alert -->
+        <div id="step-2-error" role="alert" class="hidden rounded-xl border border-red-200 bg-red-50/90 p-4 text-sm text-red-900">
+          <div class="flex items-start gap-3">
+            <i data-lucide="alert-circle" class="w-5 h-5 text-red-600 shrink-0 mt-0.5" aria-hidden="true"></i>
+            <p id="step-2-error-detail" class="text-red-800 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <form id="mapping-form" method="POST" action="https://app.adstocklabs.com/api/drop/launch" aria-labelledby="step-2-heading" class="space-y-6">
+
+          <!-- Target Metric Dropdown -->
+          <div class="space-y-1.5">
+            <label for="target-metric-select" class="block text-sm font-semibold text-gray-900">
+              Target metric to optimize <span class="text-brand" aria-hidden="true">*</span>
+            </label>
+            <span id="target-hint" class="block text-xs text-gray-500">
+              Choose the numeric outcome column (e.g., Revenue, Conversions, Leads) Adstock will maximize.
+            </span>
+            <select
+              id="target-metric-select"
+              name="target_metric"
+              required
+              aria-describedby="target-hint"
+              class="select-native w-full rounded-xl bg-ivory-50 border border-gray-300 px-4 py-3 text-gray-900 font-medium focus:border-brand focus:bg-white transition-colors"
+            >
+              <!-- Options populated dynamically -->
+            </select>
+          </div>
+
+          <!-- Detected Channel Checkboxes -->
+          <fieldset class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <legend class="text-sm font-semibold text-gray-900">
+                Detected media spend channels
+              </legend>
+              <div class="flex items-center gap-3 text-xs">
+                <span id="channel-count-badge" class="font-mono text-gray-600">0 selected</span>
+                <button type="button" id="select-all-channels-btn" class="font-semibold text-brand hover:underline">
+                  Select all
+                </button>
+              </div>
+            </div>
+            <p class="text-xs text-gray-500">
+              Uncheck any column you want to exclude from the budget reallocation model.
+            </p>
+            <div id="channel-checkbox-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <!-- Checkboxes populated dynamically -->
+            </div>
+          </fieldset>
+
+          <!-- Action Row -->
+          <div class="pt-4 border-t border-gray-100 flex flex-col-reverse sm:flex-row items-center justify-between gap-3">
+            <button
+              type="button"
+              id="back-to-upload-btn"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-xl text-sm font-semibold text-gray-700 hover:text-gray-950 bg-white border border-gray-300 hover:border-gray-400 transition-colors cursor-pointer"
+            >
+              <i data-lucide="arrow-left" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Upload different file</span>
+            </button>
+
+            <button
+              type="submit"
+              id="launch-sandbox-btn"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-3.5 min-h-[52px] rounded-xl font-bold text-base text-white bg-brand hover:bg-brand-dark shadow-emerald-glow transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <span id="launch-btn-label">Launch Live Sandbox</span>
+              <span id="launch-btn-icon" class="inline-flex"><i data-lucide="arrow-up-right" class="w-4 h-4 stroke-[2.5]" aria-hidden="true"></i></span>
+              <span id="launch-btn-spinner" class="hidden inline-flex"><i data-lucide="loader-2" class="w-4 h-4 animate-spin" aria-hidden="true"></i></span>
+            </button>
+          </div>
+
+        </form>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- STEP 3: ASYNC CALIBRATION & REDIRECT -->
+    <!-- ===================================================================== -->
+    <section id="step-3" hidden aria-labelledby="step-3-heading">
+      <div class="bg-white border border-gray-200/80 shadow-institutional rounded-2xl p-8 sm:p-12 text-center space-y-6">
+
+        <!-- Active Calibration View -->
+        <div id="calibration-progress-view" class="space-y-6">
+          <div class="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-brand flex items-center justify-center mx-auto shadow-subtle">
+            <span id="calibration-spinner-icon" class="inline-flex"><i data-lucide="loader-2" class="w-8 h-8 animate-spin" aria-hidden="true"></i></span>
+            <span id="calibration-ready-icon" class="hidden inline-flex"><i data-lucide="check-circle-2" class="w-8 h-8" aria-hidden="true"></i></span>
+          </div>
+
+          <div class="space-y-2">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-mono font-semibold text-brand uppercase tracking-wider">
+              <span id="calibration-status-pill">Queued</span>
+            </div>
+            <h2 id="step-3-heading" tabindex="-1" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-gray-950 focus:outline-none">
+              Calibrating your media mix model…
+            </h2>
+            <p id="calibration-status-message" role="status" aria-live="polite" class="text-sm sm:text-base text-gray-600 max-w-lg mx-auto leading-relaxed">
+              Queued for calibration — provisioning your isolated sandbox environment.
+            </p>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="max-w-md mx-auto space-y-2">
+            <div class="h-2.5 w-full rounded-full bg-gray-100 border border-gray-200/80 overflow-hidden">
+              <div id="calibration-progress-bar" class="h-full rounded-full bg-brand transition-all duration-500 animate-pulse-bar" style="width: 22%;"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] font-mono text-gray-500">
+              <span id="stage-label-queued" class="text-brand font-semibold">1. Queued</span>
+              <span id="stage-label-calibrating">2. Calibrating</span>
+              <span id="stage-label-ready">3. Ready</span>
+            </div>
+          </div>
+
+          <!-- Fallback Redirect Link (revealed on ready) -->
+          <div id="redirect-fallback-box" class="hidden pt-2">
+            <a id="redirect-fallback-link" href="#" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">
+              <span>Click here if your sandbox doesn't open automatically</span>
+              <i data-lucide="arrow-up-right" class="w-4 h-4" aria-hidden="true"></i>
+            </a>
+          </div>
+        </div>
+
+        <!-- Error View for Step 3 -->
+        <div id="calibration-error-view" class="hidden space-y-5">
+          <div class="w-16 h-16 rounded-2xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center mx-auto">
+            <i data-lucide="alert-triangle" class="w-8 h-8" aria-hidden="true"></i>
+          </div>
+          <div class="space-y-2">
+            <h2 class="text-2xl font-extrabold tracking-tight text-gray-950">
+              Calibration could not complete
+            </h2>
+            <p id="calibration-error-detail" role="alert" class="text-sm sm:text-base text-red-800 max-w-lg mx-auto leading-relaxed">
+              An unexpected error occurred while calibrating your dataset.
+            </p>
+          </div>
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              id="error-back-to-mapping-btn"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] rounded-xl text-sm font-bold text-white bg-brand hover:bg-brand-dark transition-colors cursor-pointer"
+            >
+              <i data-lucide="sliders-horizontal" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Adjust Column Mapping</span>
+            </button>
+            <button
+              type="button"
+              id="error-back-to-upload-btn"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] rounded-xl text-sm font-semibold text-gray-700 hover:text-gray-950 bg-white border border-gray-300 hover:border-gray-400 transition-colors cursor-pointer"
+            >
+              <i data-lucide="upload" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Upload Another File</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Minimal Footer -->
+  <footer class="border-t border-gray-200/80 bg-white py-8 mt-auto">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500">
+      <div class="flex items-center gap-2">
+        <i data-lucide="lock" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+        <span>Zero-PII encrypted ingestion &middot; Auto-purged in 30 days</span>
+      </div>
+      <div>&copy; 2026 Adstock Labs. All rights reserved.</div>
+    </div>
+  </footer>
+
+  <!-- Polite live region for accessible post-interaction form announcements -->
+  <div id="a11y-announcer" aria-live="polite" class="visually-hidden"></div>
+
+  <script>
+    (() => {
+      const API_BASE = 'https://app.adstocklabs.com';
+      const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
+      const ALLOWED_EXTENSIONS = ['.csv', '.xlsx', '.xls'];
+      const POLL_INTERVAL_MS = 1500;
+      const MAX_CONSECUTIVE_POLL_ERRORS = 6;
+
+      // Application State
+      const state = {
+        email: '',
+        file: null,
+        uploadId: null,
+        detectedChannels: [],
+        selectedChannels: new Set(),
+        candidateTargets: [],
+        targetMetric: '',
+        weeksCount: 0,
+        startDate: '',
+        endDate: '',
+        sessionId: null,
+        pollTimer: null,
+        pollErrors: 0,
+      };
+
+      // DOM References
+      const els = {
+        step1: document.getElementById('step-1'),
+        step2: document.getElementById('step-2'),
+        step3: document.getElementById('step-3'),
+        step1Heading: document.getElementById('step-1-heading'),
+        step2Heading: document.getElementById('step-2-heading'),
+        step3Heading: document.getElementById('step-3-heading'),
+        tracker1: document.getElementById('tracker-step-1'),
+        tracker2: document.getElementById('tracker-step-2'),
+        tracker3: document.getElementById('tracker-step-3'),
+
+        uploadForm: document.getElementById('upload-form'),
+        emailInput: document.getElementById('work-email'),
+        fileInput: document.getElementById('data-file'),
+        dropzoneLabel: document.getElementById('dropzone-label'),
+        selectedFileCard: document.getElementById('selected-file-card'),
+        selectedFileName: document.getElementById('selected-file-name'),
+        selectedFileMeta: document.getElementById('selected-file-meta'),
+        clearFileBtn: document.getElementById('clear-file-btn'),
+        uploadSubmitBtn: document.getElementById('upload-submit-btn'),
+        uploadBtnLabel: document.getElementById('upload-btn-label'),
+        uploadBtnArrow: document.getElementById('upload-btn-arrow'),
+        uploadBtnSpinner: document.getElementById('upload-btn-spinner'),
+        step1Error: document.getElementById('step-1-error'),
+        step1ErrorTitle: document.getElementById('step-1-error-title'),
+        step1ErrorDetail: document.getElementById('step-1-error-detail'),
+        step1ErrorColumns: document.getElementById('step-1-error-columns'),
+
+        mappingForm: document.getElementById('mapping-form'),
+        mappingSummaryBanner: document.getElementById('mapping-summary-banner'),
+        targetMetricSelect: document.getElementById('target-metric-select'),
+        channelCheckboxList: document.getElementById('channel-checkbox-list'),
+        channelCountBadge: document.getElementById('channel-count-badge'),
+        selectAllChannelsBtn: document.getElementById('select-all-channels-btn'),
+        backToUploadBtn: document.getElementById('back-to-upload-btn'),
+        launchSandboxBtn: document.getElementById('launch-sandbox-btn'),
+        launchBtnLabel: document.getElementById('launch-btn-label'),
+        launchBtnIcon: document.getElementById('launch-btn-icon'),
+        launchBtnSpinner: document.getElementById('launch-btn-spinner'),
+        step2Error: document.getElementById('step-2-error'),
+        step2ErrorDetail: document.getElementById('step-2-error-detail'),
+
+        calibrationProgressView: document.getElementById('calibration-progress-view'),
+        calibrationErrorView: document.getElementById('calibration-error-view'),
+        calibrationSpinnerIcon: document.getElementById('calibration-spinner-icon'),
+        calibrationReadyIcon: document.getElementById('calibration-ready-icon'),
+        calibrationStatusPill: document.getElementById('calibration-status-pill'),
+        calibrationStatusMessage: document.getElementById('calibration-status-message'),
+        calibrationProgressBar: document.getElementById('calibration-progress-bar'),
+        stageQueued: document.getElementById('stage-label-queued'),
+        stageCalibrating: document.getElementById('stage-label-calibrating'),
+        stageReady: document.getElementById('stage-label-ready'),
+        redirectFallbackBox: document.getElementById('redirect-fallback-box'),
+        redirectFallbackLink: document.getElementById('redirect-fallback-link'),
+        calibrationErrorDetail: document.getElementById('calibration-error-detail'),
+        errorBackToMappingBtn: document.getElementById('error-back-to-mapping-btn'),
+        errorBackToUploadBtn: document.getElementById('error-back-to-upload-btn'),
+
+        announcer: document.getElementById('a11y-announcer'),
+      };
+
+      // =======================================================================
+      // ACCESSIBLE VALIDATION SYNC (:user-invalid + ARIA + fallback)
+      // =======================================================================
+      const supportsUserInvalid = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('selector(:user-invalid)');
+      const dirtyState = new WeakMap();
+      const flagged = new WeakSet();
+      const announced = new WeakSet();
+      let announceTimer = null;
+
+      function linkError(el, shown) {
+        const errorId = el.dataset?.error;
+        if (!errorId) return;
+        const ids = (el.getAttribute('aria-describedby') || '')
+          .split(/\s+/)
+          .filter((id) => id && id !== errorId);
+        if (shown) ids.push(errorId);
+        if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+        else el.removeAttribute('aria-describedby');
+      }
+
+      function announceMessage(text) {
+        clearTimeout(announceTimer);
+        els.announcer.textContent = '';
+        announceTimer = setTimeout(() => {
+          els.announcer.textContent = text;
+        }, 300);
+      }
+
+      function syncFieldAria(el, shouldAnnounce = false) {
+        if (!el || !el.matches?.('input[type="email"], select')) return;
+        let isInvalid = false;
+        if (supportsUserInvalid) {
+          isInvalid = el.matches(':user-invalid') || el.classList.contains('user-invalid-fallback');
+        } else {
+          const st = dirtyState.get(el);
+          isInvalid = Boolean(st && st.hasBlurred && !el.validity.valid);
+          el.classList.toggle('user-invalid-fallback', isInvalid);
+        }
+
+        if (isInvalid) {
+          el.setAttribute('aria-invalid', 'true');
+          linkError(el, true);
+          flagged.add(el);
+          if (shouldAnnounce && !announced.has(el)) {
+            const errEl = document.getElementById(el.dataset.error);
+            if (errEl) announceMessage(errEl.textContent.trim());
+            announced.add(el);
+          }
+        } else if (flagged.has(el) || el.getAttribute('aria-invalid') !== 'true') {
+          el.setAttribute('aria-invalid', 'false');
+          linkError(el, false);
+          flagged.delete(el);
+          announced.delete(el);
+        }
+      }
+
+      // Initialize aria-invalid="false" on inputs
+      els.emailInput.setAttribute('aria-invalid', 'false');
+
+      els.emailInput.addEventListener('input', () => {
+        const st = dirtyState.get(els.emailInput) || { hasInteracted: false, hasBlurred: false };
+        st.hasInteracted = true;
+        dirtyState.set(els.emailInput, st);
+        if (els.emailInput.validity.valid) {
+          els.emailInput.classList.remove('user-invalid-fallback');
+        }
+        syncFieldAria(els.emailInput, false);
+      });
+
+      els.emailInput.addEventListener('blur', () => {
+        const st = dirtyState.get(els.emailInput) || { hasInteracted: false, hasBlurred: false };
+        st.hasBlurred = true;
+        dirtyState.set(els.emailInput, st);
+        syncFieldAria(els.emailInput, true);
+      });
+
+      // =======================================================================
+      // HELPERS
+      // =======================================================================
+      function formatBytes(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function getFileExtension(name) {
+        const idx = name.lastIndexOf('.');
+        return idx >= 0 ? name.slice(idx).toLowerCase() : '';
+      }
+
+      function renderIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      function setStep(stepNumber) {
+        // Stop polling if leaving step 3
+        if (stepNumber !== 3 && state.pollTimer) {
+          clearTimeout(state.pollTimer);
+          state.pollTimer = null;
+        }
+
+        els.step1.hidden = stepNumber !== 1;
+        els.step2.hidden = stepNumber !== 2;
+        els.step3.hidden = stepNumber !== 3;
+
+        const trackers = [els.tracker1, els.tracker2, els.tracker3];
+        trackers.forEach((li, idx) => {
+          const num = idx + 1;
+          const badge = li.querySelector('.step-badge');
+          const title = li.querySelector('div > div:first-child');
+
+          li.removeAttribute('aria-current');
+          if (num < stepNumber) {
+            li.className = 'flex items-center gap-2.5 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/90';
+            badge.className = 'step-badge w-6 h-6 rounded-full bg-brand-emerald text-white text-xs font-mono font-bold flex items-center justify-center shrink-0';
+            badge.textContent = '✓';
+            title.className = 'text-xs font-bold text-brand truncate';
+          } else if (num === stepNumber) {
+            li.setAttribute('aria-current', 'step');
+            li.className = 'flex items-center gap-2.5 p-3 rounded-xl bg-white border border-brand/30 shadow-subtle';
+            badge.className = 'step-badge w-6 h-6 rounded-full bg-brand text-white text-xs font-mono font-bold flex items-center justify-center shrink-0';
+            badge.textContent = String(num);
+            title.className = 'text-xs font-bold text-gray-950 truncate';
+          } else {
+            li.className = 'flex items-center gap-2.5 p-3 rounded-xl bg-white/60 border border-gray-200/80 text-gray-500';
+            badge.className = 'step-badge w-6 h-6 rounded-full bg-gray-200 text-gray-600 text-xs font-mono font-bold flex items-center justify-center shrink-0';
+            badge.textContent = String(num);
+            title.className = 'text-xs font-semibold text-gray-600 truncate';
+          }
+        });
+
+        // Move focus to the new step heading for screen readers & keyboard users
+        const targetHeading = stepNumber === 1 ? els.step1Heading : stepNumber === 2 ? els.step2Heading : els.step3Heading;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (targetHeading) {
+          targetHeading.focus({ preventScroll: true });
+        }
+        renderIcons();
+      }
+
+      // =======================================================================
+      // STEP 1: FILE SELECTION & ERROR HANDLING
+      // =======================================================================
+      function clearStep1Error() {
+        els.step1Error.classList.add('hidden');
+        els.step1ErrorColumns.classList.add('hidden');
+        els.step1ErrorColumns.innerHTML = '';
+      }
+
+      function showStep1Error(title, detail, flaggedColumns = []) {
+        els.step1ErrorTitle.textContent = title;
+        els.step1ErrorDetail.textContent = detail;
+        els.step1ErrorColumns.innerHTML = '';
+
+        if (Array.isArray(flaggedColumns) && flaggedColumns.length > 0) {
+          flaggedColumns.forEach((col) => {
+            const chip = document.createElement('span');
+            chip.className = 'inline-flex items-center px-2 py-0.5 rounded bg-red-100 border border-red-300 text-xs font-mono font-semibold text-red-900';
+            chip.textContent = String(col);
+            els.step1ErrorColumns.appendChild(chip);
+          });
+          els.step1ErrorColumns.classList.remove('hidden');
+        } else {
+          els.step1ErrorColumns.classList.add('hidden');
+        }
+
+        els.step1Error.classList.remove('hidden');
+        renderIcons();
+      }
+
+      function setSelectedFile(file) {
+        clearStep1Error();
+        if (!file) {
+          state.file = null;
+          els.fileInput.value = '';
+          els.selectedFileCard.classList.add('hidden');
+          return;
+        }
+
+        const ext = getFileExtension(file.name);
+        if (!ALLOWED_EXTENSIONS.includes(ext)) {
+          state.file = null;
+          els.fileInput.value = '';
+          els.selectedFileCard.classList.add('hidden');
+          showStep1Error(
+            'Unsupported file format',
+            `"${file.name}" is not a supported spreadsheet. Please upload a .csv, .xlsx, or .xls file.`
+          );
+          return;
+        }
+
+        if (file.size > MAX_FILE_BYTES) {
+          state.file = null;
+          els.fileInput.value = '';
+          els.selectedFileCard.classList.add('hidden');
+          showStep1Error(
+            'File exceeds the 5 MB limit',
+            `"${file.name}" is ${formatBytes(file.size)}. Please aggregate your data to weekly or daily totals (under 5 MB) and try again.`
+          );
+          return;
+        }
+
+        if (file.size === 0) {
+          state.file = null;
+          els.fileInput.value = '';
+          els.selectedFileCard.classList.add('hidden');
+          showStep1Error('Empty file', `"${file.name}" appears to be empty. Please choose a file containing spend and outcome rows.`);
+          return;
+        }
+
+        state.file = file;
+        els.selectedFileName.textContent = file.name;
+        els.selectedFileMeta.textContent = `${formatBytes(file.size)} · ${ext.replace('.', '').toUpperCase()}`;
+        els.selectedFileCard.classList.remove('hidden');
+        renderIcons();
+      }
+
+      els.fileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0] || null;
+        setSelectedFile(file);
+      });
+
+      els.clearFileBtn.addEventListener('click', () => {
+        setSelectedFile(null);
+        els.fileInput.focus();
+      });
+
+      // Drag and drop events
+      ['dragenter', 'dragover'].forEach((evtName) => {
+        els.dropzoneLabel.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          els.dropzoneLabel.classList.add('dropzone-active');
+        });
+      });
+
+      ['dragleave', 'dragend'].forEach((evtName) => {
+        els.dropzoneLabel.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          els.dropzoneLabel.classList.remove('dropzone-active');
+        });
+      });
+
+      els.dropzoneLabel.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        els.dropzoneLabel.classList.remove('dropzone-active');
+        const droppedFile = e.dataTransfer?.files?.[0] || null;
+        if (droppedFile) {
+          setSelectedFile(droppedFile);
+        }
+      });
+
+      function setUploadLoading(loading) {
+        els.uploadSubmitBtn.disabled = loading;
+        els.uploadBtnLabel.textContent = loading ? 'Inspecting file…' : 'Inspect Columns & Continue';
+        els.uploadBtnArrow.classList.toggle('hidden', loading);
+        els.uploadBtnSpinner.classList.toggle('hidden', !loading);
+      }
+
+      async function extractErrorPayload(response) {
+        try {
+          const data = await response.json();
+          const detail = data.detail || data.error || data.message || (typeof data === 'string' ? data : '');
+          const piiCols = data.pii_columns || data.flagged_columns || data.columns || [];
+          const isPii =
+            Boolean(data.pii_detected) ||
+            (Array.isArray(piiCols) && piiCols.length > 0) ||
+            /pii|personal|email|phone|ssn|address|customer_id|first_name|last_name/i.test(String(detail));
+          return { detail: String(detail || `Server responded with status ${response.status}.`), piiCols, isPii };
+        } catch {
+          return { detail: `Server responded with status ${response.status}. Please try again.`, piiCols: [], isPii: false };
+        }
+      }
+
+      // Normalize /api/drop/parse response flexibly
+      function normalizeParseResponse(data) {
+        const uploadId = data.upload_id || data.id || data.file_id;
+        const rawChannels = data.channel_cols || data.channels || data.detected_channels || [];
+        const detectedChannels = rawChannels.map((c) => (typeof c === 'string' ? c : c.name || c.column || String(c)));
+
+        const targetMetric =
+          data.target_metric ||
+          data.default_target ||
+          data.recommended_target ||
+          (Array.isArray(data.candidate_targets) && data.candidate_targets[0]) ||
+          (Array.isArray(data.numeric_cols) && data.numeric_cols[0]) ||
+          '';
+
+        const rawCandidates =
+          data.candidate_targets ||
+          data.candidate_numeric_cols ||
+          data.numeric_cols ||
+          data.target_candidates ||
+          [];
+        const candidateSet = new Set(
+          rawCandidates.map((c) => (typeof c === 'string' ? c : c.name || c.column || String(c)))
+        );
+        if (targetMetric) candidateSet.add(targetMetric);
+        detectedChannels.forEach((c) => candidateSet.add(c));
+
+        const weeksCount =
+          data.weeks_count ??
+          data.num_weeks ??
+          data.n_weeks ??
+          data.week_count ??
+          data.periods ??
+          data.row_count ??
+          0;
+
+        const startDate = data.start_date || data.date_start || data.min_date || data.date_range?.start || '';
+        const endDate = data.end_date || data.date_end || data.max_date || data.date_range?.end || '';
+
+        return {
+          uploadId,
+          detectedChannels,
+          targetMetric,
+          candidateTargets: Array.from(candidateSet),
+          weeksCount,
+          startDate,
+          endDate,
+        };
+      }
+
+      els.uploadForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearStep1Error();
+
+        // Validate email
+        const emailVal = els.emailInput.value.trim();
+        if (!emailVal || !els.emailInput.checkValidity()) {
+          els.emailInput.classList.add('user-invalid-fallback');
+          dirtyState.set(els.emailInput, { hasInteracted: true, hasBlurred: true });
+          syncFieldAria(els.emailInput, false);
+          els.emailInput.focus();
+          return;
+        }
+
+        // Validate file presence
+        if (!state.file) {
+          showStep1Error(
+            'No file selected',
+            'Please drop a .csv, .xlsx, or .xls marketing spend file before continuing.'
+          );
+          els.fileInput.focus();
+          return;
+        }
+
+        state.email = emailVal;
+        setUploadLoading(true);
+
+        try {
+          const formData = new FormData();
+          formData.append('email', state.email);
+          formData.append('file', state.file);
+
+          const res = await fetch(`${API_BASE}/api/drop/parse`, {
+            method: 'POST',
+            body: formData,
+          });
+
+          if (!res.ok) {
+            const { detail, piiCols, isPii } = await extractErrorPayload(res);
+            showStep1Error(
+              isPii ? 'File rejected — potential PII detected' : 'Could not parse file',
+              isPii
+                ? `${detail} Please remove any customer-level or personal identifier columns and re-upload aggregate spend/outcome data only.`
+                : detail,
+              piiCols
+            );
+            setUploadLoading(false);
+            return;
+          }
+
+          const json = await res.json();
+          const parsed = normalizeParseResponse(json);
+
+          if (!parsed.uploadId) {
+            throw new Error('The server did not return an upload identifier. Please try again.');
+          }
+
+          state.uploadId = parsed.uploadId;
+          state.detectedChannels = parsed.detectedChannels;
+          state.targetMetric = parsed.targetMetric;
+          state.candidateTargets = parsed.candidateTargets;
+          state.weeksCount = parsed.weeksCount;
+          state.startDate = parsed.startDate;
+          state.endDate = parsed.endDate;
+          state.selectedChannels = new Set(
+            parsed.detectedChannels.filter((col) => col !== parsed.targetMetric)
+          );
+
+          renderStep2();
+          setStep(2);
+        } catch (err) {
+          showStep1Error(
+            'Upload failed',
+            err?.message || 'A network error occurred while uploading your file. Please check your connection and try again.'
+          );
+        } finally {
+          setUploadLoading(false);
+        }
+      });
+
+      // =======================================================================
+      // STEP 2: COLUMN MAPPING CONFIRMATION
+      // =======================================================================
+      function clearStep2Error() {
+        els.step2Error.classList.add('hidden');
+      }
+
+      function showStep2Error(msg) {
+        els.step2ErrorDetail.textContent = msg;
+        els.step2Error.classList.remove('hidden');
+      }
+
+      function updateSummaryBanner() {
+        const activeChannels = Array.from(state.selectedChannels).filter((c) => c !== state.targetMetric);
+        const channelCount = activeChannels.length;
+        const weeks = state.weeksCount || '—';
+        const rangeText = state.startDate && state.endDate
+          ? `${state.startDate} → ${state.endDate}`
+          : 'Full range';
+        const target = state.targetMetric || 'Selected Metric';
+
+        // Build safely with textContent nodes to avoid XSS from column names
+        els.mappingSummaryBanner.innerHTML = '';
+
+        const appendText = (txt) => els.mappingSummaryBanner.appendChild(document.createTextNode(txt));
+        const appendMono = (txt, extraClass = 'font-mono font-bold text-brand') => {
+          const span = document.createElement('span');
+          span.className = extraClass;
+          span.textContent = txt;
+          els.mappingSummaryBanner.appendChild(span);
+        };
+
+        appendText('Detected ');
+        appendMono(`${channelCount} ${channelCount === 1 ? 'channel' : 'channels'}`);
+        appendText(', ');
+        appendMono(`${weeks} ${Number(weeks) === 1 ? 'week' : 'weeks'}`);
+        appendText(' (');
+        appendMono(rangeText, 'font-mono font-semibold text-emerald-900');
+        appendText('), and optimizing against ');
+        appendMono(target, 'font-mono font-bold text-brand bg-white px-1.5 py-0.5 rounded border border-emerald-200');
+        appendText('. Missing weeks auto-filled with 0.');
+
+        els.channelCountBadge.textContent = `${channelCount} of ${state.detectedChannels.filter((c) => c !== state.targetMetric).length} selected`;
+      }
+
+      function renderChannelCheckboxes() {
+        els.channelCheckboxList.innerHTML = '';
+
+        // Include all detected channels (plus any candidate that isn't the active target, if originally a channel)
+        const list = state.detectedChannels;
+
+        if (list.length === 0) {
+          const empty = document.createElement('p');
+          empty.className = 'text-xs text-gray-500 col-span-full py-2';
+          empty.textContent = 'No spend channels detected.';
+          els.channelCheckboxList.appendChild(empty);
+          updateSummaryBanner();
+          return;
+        }
+
+        list.forEach((col, idx) => {
+          const isTarget = col === state.targetMetric;
+          const isChecked = !isTarget && state.selectedChannels.has(col);
+          const id = `channel-col-${idx}`;
+
+          const row = document.createElement('div');
+          row.className = isTarget
+            ? 'flex items-center gap-3 p-3.5 min-h-[48px] rounded-xl border border-gray-200 bg-gray-50 opacity-60'
+            : isChecked
+              ? 'flex items-center gap-3 p-3.5 min-h-[48px] rounded-xl border border-brand/40 bg-emerald-50/40 transition-colors'
+              : 'flex items-center gap-3 p-3.5 min-h-[48px] rounded-xl border border-gray-200 bg-ivory-50 hover:border-gray-300 transition-colors';
+
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.id = id;
+          checkbox.name = 'channel_cols';
+          checkbox.value = col;
+          checkbox.checked = isChecked;
+          checkbox.disabled = isTarget;
+          checkbox.className = 'w-4 h-4 rounded border-gray-300 cursor-pointer disabled:cursor-not-allowed shrink-0';
+
+          const label = document.createElement('label');
+          label.htmlFor = id;
+          label.className = 'flex-1 flex items-center justify-between gap-2 text-sm font-medium text-gray-900 cursor-pointer select-none min-w-0';
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'font-mono text-xs sm:text-sm truncate';
+          nameSpan.textContent = col;
+          label.appendChild(nameSpan);
+
+          if (isTarget) {
+            const tag = document.createElement('span');
+            tag.className = 'text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-gray-200 text-gray-600 shrink-0';
+            tag.textContent = 'Target';
+            label.appendChild(tag);
+          }
+
+          checkbox.addEventListener('change', () => {
+            clearStep2Error();
+            if (checkbox.checked) {
+              state.selectedChannels.add(col);
+            } else {
+              state.selectedChannels.delete(col);
+            }
+            row.className = checkbox.checked
+              ? 'flex items-center gap-3 p-3.5 min-h-[48px] rounded-xl border border-brand/40 bg-emerald-50/40 transition-colors'
+              : 'flex items-center gap-3 p-3.5 min-h-[48px] rounded-xl border border-gray-200 bg-ivory-50 hover:border-gray-300 transition-colors';
+            updateSummaryBanner();
+          });
+
+          row.appendChild(checkbox);
+          row.appendChild(label);
+          els.channelCheckboxList.appendChild(row);
+        });
+
+        updateSummaryBanner();
+      }
+
+      function renderStep2() {
+        clearStep2Error();
+
+        // Populate target metric dropdown
+        els.targetMetricSelect.innerHTML = '';
+        state.candidateTargets.forEach((col) => {
+          const opt = document.createElement('option');
+          opt.value = col;
+          opt.textContent = col;
+          if (col === state.targetMetric) opt.selected = true;
+          els.targetMetricSelect.appendChild(opt);
+        });
+
+        renderChannelCheckboxes();
+      }
+
+      els.targetMetricSelect.addEventListener('change', () => {
+        clearStep2Error();
+        const prevTarget = state.targetMetric;
+        state.targetMetric = els.targetMetricSelect.value;
+        state.selectedChannels.delete(state.targetMetric);
+        // If previous target was originally a detected channel, keep it unchecked unless user checks it
+        if (prevTarget && prevTarget !== state.targetMetric && state.detectedChannels.includes(prevTarget)) {
+          state.selectedChannels.add(prevTarget);
+        }
+        renderChannelCheckboxes();
+      });
+
+      els.selectAllChannelsBtn.addEventListener('click', () => {
+        clearStep2Error();
+        state.detectedChannels.forEach((col) => {
+          if (col !== state.targetMetric) state.selectedChannels.add(col);
+        });
+        renderChannelCheckboxes();
+      });
+
+      els.backToUploadBtn.addEventListener('click', () => {
+        clearStep2Error();
+        setStep(1);
+      });
+
+      function setLaunchLoading(loading) {
+        els.launchSandboxBtn.disabled = loading;
+        els.launchBtnLabel.textContent = loading ? 'Starting Calibration…' : 'Launch Live Sandbox';
+        els.launchBtnIcon.classList.toggle('hidden', loading);
+        els.launchBtnSpinner.classList.toggle('hidden', !loading);
+      }
+
+      els.mappingForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearStep2Error();
+
+        const channelCols = Array.from(state.selectedChannels).filter((c) => c !== state.targetMetric);
+        if (!state.targetMetric) {
+          showStep2Error('Please select a target metric to optimize.');
+          els.targetMetricSelect.focus();
+          return;
+        }
+        if (channelCols.length === 0) {
+          showStep2Error('Please keep at least one media spend channel checked to run calibration.');
+          return;
+        }
+
+        setLaunchLoading(true);
+
+        try {
+          const res = await fetch(`${API_BASE}/api/drop/launch`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              upload_id: state.uploadId,
+              email: state.email,
+              target_metric: state.targetMetric,
+              channel_cols: channelCols,
+            }),
+          });
+
+          if (!res.ok) {
+            const { detail } = await extractErrorPayload(res);
+            showStep2Error(detail);
+            setLaunchLoading(false);
+            return;
+          }
+
+          const data = await res.json();
+
+          // If backend immediately returns ready + redirect_url
+          if (data.status === 'ready' && data.redirect_url) {
+            setStep(3);
+            renderCalibrationStatus('ready', data.message, data.redirect_url);
+            return;
+          }
+
+          const sessionId = data.session_id || data.id;
+          if (!sessionId) {
+            throw new Error('The server did not return a calibration session ID.');
+          }
+
+          state.sessionId = sessionId;
+          state.pollErrors = 0;
+          resetStep3UI();
+          setStep(3);
+          pollCalibrationStatus();
+        } catch (err) {
+          showStep2Error(err?.message || 'Failed to start calibration. Please try again.');
+        } finally {
+          setLaunchLoading(false);
+        }
+      });
+
+      // =======================================================================
+      // STEP 3: ASYNC CALIBRATION POLLING & REDIRECT
+      // =======================================================================
+      function resetStep3UI() {
+        els.calibrationProgressView.classList.remove('hidden');
+        els.calibrationErrorView.classList.add('hidden');
+        els.redirectFallbackBox.classList.add('hidden');
+        els.calibrationProgressBar.classList.add('animate-pulse-bar');
+        els.calibrationSpinnerIcon.classList.remove('hidden');
+        els.calibrationReadyIcon.classList.add('hidden');
+        renderCalibrationStatus('queued');
+      }
+
+      function renderCalibrationStatus(status, customMessage = '', redirectUrl = '') {
+        const normalized = String(status || 'queued').toLowerCase();
+
+        // Reset stage highlights
+        els.stageQueued.className = 'text-gray-400';
+        els.stageCalibrating.className = 'text-gray-400';
+        els.stageReady.className = 'text-gray-400';
+
+        if (normalized === 'queued') {
+          els.calibrationStatusPill.textContent = 'Queued';
+          els.step3Heading.textContent = 'Preparing your sandbox…';
+          els.calibrationStatusMessage.textContent =
+            customMessage || 'Queued for calibration — provisioning your isolated modeling workspace.';
+          els.calibrationProgressBar.style.width = '25%';
+          els.stageQueued.className = 'text-brand font-semibold';
+        } else if (normalized === 'calibrating' || normalized === 'running' || normalized === 'processing') {
+          els.calibrationStatusPill.textContent = 'Calibrating';
+          els.step3Heading.textContent = 'Calibrating your media mix model…';
+          els.calibrationStatusMessage.textContent =
+            customMessage || 'Fitting adstock carryover and diminishing returns curves across your selected channels.';
+          els.calibrationProgressBar.style.width = '68%';
+          els.stageQueued.className = 'text-brand-emerald font-semibold';
+          els.stageCalibrating.className = 'text-brand font-semibold';
+        } else if (normalized === 'ready') {
+          els.calibrationStatusPill.textContent = 'Ready';
+          els.step3Heading.textContent = 'Your live sandbox is ready.';
+          els.calibrationStatusMessage.textContent =
+            customMessage || 'Model calibrated! Redirecting you to your interactive reallocation workspace…';
+          els.calibrationProgressBar.style.width = '100%';
+          els.calibrationProgressBar.classList.remove('animate-pulse-bar');
+          els.stageQueued.className = 'text-brand-emerald font-semibold';
+          els.stageCalibrating.className = 'text-brand-emerald font-semibold';
+          els.stageReady.className = 'text-brand font-bold';
+
+          // Swap spinner for check icon
+          els.calibrationSpinnerIcon.classList.add('hidden');
+          els.calibrationReadyIcon.classList.remove('hidden');
+
+          if (redirectUrl) {
+            els.redirectFallbackLink.href = redirectUrl;
+            els.redirectFallbackBox.classList.remove('hidden');
+            setTimeout(() => {
+              window.location.assign(redirectUrl);
+            }, 350);
+          }
+        } else if (normalized === 'error' || normalized === 'failed') {
+          els.calibrationProgressView.classList.add('hidden');
+          els.calibrationErrorView.classList.remove('hidden');
+          els.calibrationErrorDetail.textContent =
+            customMessage || 'Calibration failed on this dataset. You can adjust your column mapping or upload a different file.';
+          renderIcons();
+        }
+      }
+
+      async function pollCalibrationStatus() {
+        if (!state.sessionId) return;
+
+        try {
+          const res = await fetch(`${API_BASE}/api/drop/status/${encodeURIComponent(state.sessionId)}`, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' },
+          });
+
+          if (!res.ok) {
+            const { detail } = await extractErrorPayload(res);
+            if (res.status >= 400 && res.status < 500) {
+              renderCalibrationStatus('error', detail);
+              return;
+            }
+            throw new Error(detail);
+          }
+
+          const data = await res.json();
+          state.pollErrors = 0;
+
+          const status = String(data.status || 'queued').toLowerCase();
+          const message = data.message || data.detail || data.error || '';
+          const redirectUrl = data.redirect_url || data.url || '';
+
+          renderCalibrationStatus(status, message, redirectUrl);
+
+          if (status === 'ready' || status === 'error' || status === 'failed') {
+            return; // Terminal state reached
+          }
+
+          state.pollTimer = setTimeout(pollCalibrationStatus, POLL_INTERVAL_MS);
+        } catch (err) {
+          state.pollErrors += 1;
+          if (state.pollErrors >= MAX_CONSECUTIVE_POLL_ERRORS) {
+            renderCalibrationStatus(
+              'error',
+              err?.message || 'Lost connection while checking calibration status. Please try launching again.'
+            );
+            return;
+          }
+          state.pollTimer = setTimeout(pollCalibrationStatus, POLL_INTERVAL_MS);
+        }
+      }
+
+      els.errorBackToMappingBtn.addEventListener('click', () => {
+        setStep(2);
+      });
+
+      els.errorBackToUploadBtn.addEventListener('click', () => {
+        setStep(1);
+      });
+
+      // Initial icon render
+      renderIcons();
+    })();
+  </script>
+</body>
+</html>
