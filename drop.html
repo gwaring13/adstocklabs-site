@@ -529,6 +529,35 @@
             </div>
           </fieldset>
 
+          <!-- Data Readiness Card (populated from /api/drop/parse) -->
+          <div id="data-readiness-card" class="hidden rounded-xl border p-5 space-y-3.5 transition-colors">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-gray-500">Data Readiness</span>
+                <span id="readiness-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border">
+                  <span id="readiness-dot" class="w-1.5 h-1.5 rounded-full shrink-0" aria-hidden="true"></span>
+                  <span id="readiness-headline"></span>
+                </span>
+              </div>
+              <span id="readiness-score-badge" class="hidden inline-flex items-center px-2.5 py-1 rounded-lg font-mono text-xs font-bold border shadow-subtle"></span>
+            </div>
+
+            <p id="readiness-summary" class="hidden text-sm text-gray-700 leading-relaxed"></p>
+
+            <ul id="readiness-next-steps" class="hidden space-y-1.5 pt-1 text-xs sm:text-sm text-gray-700"></ul>
+          </div>
+
+          <!-- Best Next Test for Your Data Card (populated from /api/drop/parse) -->
+          <div id="recommended-tests-card" class="hidden rounded-xl bg-ivory-50 border border-gray-200/90 p-5 space-y-3.5">
+            <div class="flex items-center gap-2">
+              <div class="w-7 h-7 rounded-lg bg-white border border-emerald-200/80 text-brand flex items-center justify-center shrink-0 shadow-subtle">
+                <i data-lucide="flask-conical" class="w-4 h-4" aria-hidden="true"></i>
+              </div>
+              <h3 class="text-sm font-bold text-gray-950 tracking-tight">Best Next Test for Your Data</h3>
+            </div>
+            <div id="recommended-tests-list" class="space-y-3"></div>
+          </div>
+
           <!-- Action Row -->
           <div class="pt-4 border-t border-gray-100 flex flex-col-reverse sm:flex-row items-center justify-between gap-3">
             <button
@@ -673,6 +702,8 @@
         weeksCount: 0,
         startDate: '',
         endDate: '',
+        readiness: null,
+        recommendedTests: [],
         sessionId: null,
         pollTimer: null,
         pollErrors: 0,
@@ -720,6 +751,17 @@
         launchBtnSpinner: document.getElementById('launch-btn-spinner'),
         step2Error: document.getElementById('step-2-error'),
         step2ErrorDetail: document.getElementById('step-2-error-detail'),
+
+        dataReadinessCard: document.getElementById('data-readiness-card'),
+        readinessPill: document.getElementById('readiness-pill'),
+        readinessDot: document.getElementById('readiness-dot'),
+        readinessHeadline: document.getElementById('readiness-headline'),
+        readinessScoreBadge: document.getElementById('readiness-score-badge'),
+        readinessSummary: document.getElementById('readiness-summary'),
+        readinessNextSteps: document.getElementById('readiness-next-steps'),
+
+        recommendedTestsCard: document.getElementById('recommended-tests-card'),
+        recommendedTestsList: document.getElementById('recommended-tests-list'),
 
         calibrationProgressView: document.getElementById('calibration-progress-view'),
         calibrationErrorView: document.getElementById('calibration-error-view'),
@@ -1056,6 +1098,14 @@
         const startDate = data.start_date || data.date_start || data.min_date || data.date_range?.start || '';
         const endDate = data.end_date || data.date_end || data.max_date || data.date_range?.end || '';
 
+        const readiness = data.readiness && typeof data.readiness === 'object' ? data.readiness : null;
+        const rawTests = Array.isArray(data.recommended_tests)
+          ? data.recommended_tests
+          : Array.isArray(readiness?.recommended_tests)
+            ? readiness.recommended_tests
+            : [];
+        const recommendedTests = rawTests.filter((t) => t && typeof t === 'object' && (t.title || t.why || t.how));
+
         return {
           uploadId,
           detectedChannels,
@@ -1064,6 +1114,8 @@
           weeksCount,
           startDate,
           endDate,
+          readiness,
+          recommendedTests,
         };
       }
 
@@ -1131,6 +1183,8 @@
           state.weeksCount = parsed.weeksCount;
           state.startDate = parsed.startDate;
           state.endDate = parsed.endDate;
+          state.readiness = parsed.readiness;
+          state.recommendedTests = parsed.recommendedTests;
           state.selectedChannels = new Set(
             parsed.detectedChannels.filter((col) => col !== parsed.targetMetric)
           );
@@ -1265,6 +1319,150 @@
         updateSummaryBanner();
       }
 
+      function resolveReadinessTier(readiness) {
+        const raw = String(readiness?.tier || readiness?.level || readiness?.status || '').toLowerCase().trim();
+        if (raw === 'strong' || raw === 'early_read' || raw === 'starter') return raw;
+        const score = Number(readiness?.score);
+        if (!Number.isNaN(score)) {
+          if (score >= 75) return 'strong';
+          if (score >= 45) return 'early_read';
+        }
+        return 'starter';
+      }
+
+      function renderReadinessCard() {
+        const r = state.readiness;
+        if (!r || (!r.headline && r.score === undefined && !r.summary && !(Array.isArray(r.next_steps) && r.next_steps.length))) {
+          els.dataReadinessCard.classList.add('hidden');
+          return;
+        }
+
+        const tier = resolveReadinessTier(r);
+        const tierThemes = {
+          strong: {
+            card: 'rounded-xl border border-emerald-200/90 bg-emerald-50/55 p-5 space-y-3.5 transition-colors',
+            pill: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100/80 text-brand border border-emerald-200',
+            dot: 'w-1.5 h-1.5 rounded-full bg-brand-emerald shrink-0',
+            score: 'inline-flex items-center px-2.5 py-1 rounded-lg font-mono text-xs font-bold bg-white text-brand border border-emerald-200 shadow-subtle',
+            bullet: 'text-brand-emerald',
+          },
+          early_read: {
+            card: 'rounded-xl border border-amber-200/90 bg-amber-50/55 p-5 space-y-3.5 transition-colors',
+            pill: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100/80 text-amber-900 border border-amber-200',
+            dot: 'w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0',
+            score: 'inline-flex items-center px-2.5 py-1 rounded-lg font-mono text-xs font-bold bg-white text-amber-900 border border-amber-200 shadow-subtle',
+            bullet: 'text-amber-600',
+          },
+          starter: {
+            card: 'rounded-xl border border-slate-200/90 bg-ivory-50 p-5 space-y-3.5 transition-colors',
+            pill: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-200',
+            dot: 'w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0',
+            score: 'inline-flex items-center px-2.5 py-1 rounded-lg font-mono text-xs font-bold bg-white text-slate-800 border border-slate-200 shadow-subtle',
+            bullet: 'text-slate-500',
+          },
+        };
+
+        const theme = tierThemes[tier] || tierThemes.starter;
+        els.dataReadinessCard.className = theme.card;
+        els.readinessPill.className = theme.pill;
+        els.readinessDot.className = theme.dot;
+
+        const defaultHeadlines = {
+          strong: 'Ready for the full picture',
+          early_read: 'Good starting read (ballpark view)',
+          starter: 'Quick starter view — we need a bit more history',
+        };
+        els.readinessHeadline.textContent = r.headline || defaultHeadlines[tier];
+
+        const numericScore = Number(r.score);
+        if (r.score !== undefined && r.score !== null && r.score !== '' && !Number.isNaN(numericScore)) {
+          els.readinessScoreBadge.className = theme.score;
+          els.readinessScoreBadge.textContent = `${Math.round(numericScore)} / 100`;
+        } else {
+          els.readinessScoreBadge.className = 'hidden';
+        }
+
+        if (r.summary) {
+          els.readinessSummary.textContent = String(r.summary);
+          els.readinessSummary.classList.remove('hidden');
+        } else {
+          els.readinessSummary.textContent = '';
+          els.readinessSummary.classList.add('hidden');
+        }
+
+        els.readinessNextSteps.innerHTML = '';
+        const steps = Array.isArray(r.next_steps) ? r.next_steps.filter(Boolean) : [];
+        if (steps.length > 0) {
+          steps.forEach((stepText) => {
+            const li = document.createElement('li');
+            li.className = 'flex items-start gap-2 leading-relaxed';
+
+            const bullet = document.createElement('span');
+            bullet.className = `${theme.bullet} font-bold mt-0.5 shrink-0`;
+            bullet.setAttribute('aria-hidden', 'true');
+            bullet.textContent = '•';
+
+            const span = document.createElement('span');
+            span.textContent = String(stepText);
+
+            li.appendChild(bullet);
+            li.appendChild(span);
+            els.readinessNextSteps.appendChild(li);
+          });
+          els.readinessNextSteps.classList.remove('hidden');
+        } else {
+          els.readinessNextSteps.classList.add('hidden');
+        }
+      }
+
+      function renderRecommendedTestsCard() {
+        const tests = Array.isArray(state.recommendedTests) ? state.recommendedTests : [];
+        els.recommendedTestsList.innerHTML = '';
+
+        if (tests.length === 0) {
+          els.recommendedTestsCard.classList.add('hidden');
+          return;
+        }
+
+        tests.forEach((test) => {
+          const card = document.createElement('div');
+          card.className = 'rounded-xl bg-white border border-gray-200/80 p-4 shadow-subtle space-y-2';
+
+          if (test.title) {
+            const titleEl = document.createElement('div');
+            titleEl.className = 'text-sm font-bold text-gray-950 leading-snug';
+            titleEl.textContent = String(test.title);
+            card.appendChild(titleEl);
+          }
+
+          if (test.why) {
+            const whyRow = document.createElement('p');
+            whyRow.className = 'text-xs sm:text-sm text-gray-600 leading-relaxed';
+            const whyLabel = document.createElement('span');
+            whyLabel.className = 'font-semibold text-gray-800';
+            whyLabel.textContent = 'Why: ';
+            whyRow.appendChild(whyLabel);
+            whyRow.appendChild(document.createTextNode(String(test.why)));
+            card.appendChild(whyRow);
+          }
+
+          if (test.how) {
+            const howRow = document.createElement('p');
+            howRow.className = 'text-xs sm:text-sm text-gray-700 leading-relaxed pt-1 border-t border-gray-100';
+            const howLabel = document.createElement('span');
+            howLabel.className = 'font-semibold text-brand';
+            howLabel.textContent = 'How: ';
+            howRow.appendChild(howLabel);
+            howRow.appendChild(document.createTextNode(String(test.how)));
+            card.appendChild(howRow);
+          }
+
+          els.recommendedTestsList.appendChild(card);
+        });
+
+        els.recommendedTestsCard.classList.remove('hidden');
+      }
+
       function renderStep2() {
         clearStep2Error();
 
@@ -1279,6 +1477,8 @@
         });
 
         renderChannelCheckboxes();
+        renderReadinessCard();
+        renderRecommendedTestsCard();
       }
 
       els.targetMetricSelect.addEventListener('change', () => {
