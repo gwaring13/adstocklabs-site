@@ -382,17 +382,18 @@
           <!-- Drag-and-Drop File Input -->
           <div class="space-y-1.5 dropzone-wrapper">
             <span class="block text-sm font-semibold text-gray-900">
-              Marketing spend &amp; outcome file <span class="text-brand" aria-hidden="true">*</span>
+              Marketing spend &amp; outcome files <span class="text-brand" aria-hidden="true">*</span>
             </span>
             <span id="file-hint" class="block text-xs text-gray-500">
-              Accepted formats: <span class="font-mono text-gray-700">.csv</span>, <span class="font-mono text-gray-700">.xlsx</span>, <span class="font-mono text-gray-700">.xls</span> &middot; Max size <span class="font-mono text-gray-700">5 MB</span>
+              Accepted formats: <span class="font-mono text-gray-700">.csv</span>, <span class="font-mono text-gray-700">.xlsx</span>, <span class="font-mono text-gray-700">.xls</span> &middot; Up to <span class="font-mono text-gray-700">8 files</span>, <span class="font-mono text-gray-700">10 MB</span> total
             </span>
 
             <!-- Native File Input (visually hidden, remains keyboard & screen-reader accessible) -->
             <input
               type="file"
               id="data-file"
-              name="file"
+              name="files"
+              multiple
               accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               aria-describedby="file-hint"
               class="visually-hidden"
@@ -408,33 +409,36 @@
                 <i data-lucide="upload-cloud" class="w-6 h-6" aria-hidden="true"></i>
               </div>
               <span class="text-sm font-bold text-gray-900">
-                Drag and drop your spreadsheet here, or <span class="text-brand underline underline-offset-2">browse files</span>
+                Drop one or more files (CSV or Excel) &mdash; or <span class="text-brand underline underline-offset-2">browse</span>
               </span>
-              <span class="mt-1.5 text-xs text-gray-500">
-                Include a date column, channel spend columns, and a revenue or conversion column.
+              <span class="mt-1.5 text-xs text-gray-500 max-w-md">
+                We&rsquo;ll stitch separate ad exports together automatically by date.
               </span>
             </label>
 
-            <!-- Selected File Pill -->
-            <div id="selected-file-card" class="hidden mt-3 flex items-center justify-between gap-3 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 rounded-lg bg-white border border-emerald-200 text-brand flex items-center justify-center shrink-0">
-                  <i data-lucide="file-spreadsheet" class="w-5 h-5" aria-hidden="true"></i>
-                </div>
-                <div class="min-w-0">
-                  <div id="selected-file-name" class="text-sm font-semibold text-gray-950 truncate"></div>
-                  <div id="selected-file-meta" class="text-xs font-mono text-emerald-800"></div>
+            <!-- Selected Files List & Actions -->
+            <div id="selected-files-panel" class="hidden mt-3 space-y-2.5 p-3.5 rounded-xl bg-emerald-50/55 border border-emerald-200/90">
+              <div id="selected-files-list" class="flex flex-wrap gap-2"></div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-emerald-200/70 text-xs">
+                <span id="selected-files-summary" class="font-mono text-emerald-900 font-medium"></span>
+                <div class="flex items-center gap-3">
+                  <button
+                    type="button"
+                    id="add-more-files-btn"
+                    class="inline-flex items-center gap-1 font-semibold text-brand hover:underline cursor-pointer"
+                  >
+                    <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                    <span>Add more files</span>
+                  </button>
+                  <button
+                    type="button"
+                    id="clear-files-btn"
+                    class="font-medium text-gray-500 hover:text-red-700 transition-colors cursor-pointer"
+                  >
+                    Clear all
+                  </button>
                 </div>
               </div>
-              <button
-                type="button"
-                id="clear-file-btn"
-                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-700 hover:text-red-700 hover:bg-white border border-transparent hover:border-red-200 transition-colors shrink-0 min-h-[36px]"
-                aria-label="Remove selected file"
-              >
-                <i data-lucide="x" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                <span>Remove</span>
-              </button>
             </div>
           </div>
 
@@ -445,7 +449,7 @@
               id="upload-submit-btn"
               class="w-full inline-flex items-center justify-center gap-2.5 px-6 py-3.5 min-h-[52px] rounded-xl font-bold text-base text-white bg-brand hover:bg-brand-dark shadow-emerald-glow transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <span id="upload-btn-label">Inspect Columns &amp; Continue</span>
+              <span id="upload-btn-label">Analyze Files</span>
               <span id="upload-btn-arrow" class="inline-flex"><i data-lucide="arrow-right" class="w-4 h-4 stroke-[2.5]" aria-hidden="true"></i></span>
               <span id="upload-btn-spinner" class="hidden inline-flex"><i data-lucide="loader-2" class="w-4 h-4 animate-spin" aria-hidden="true"></i></span>
             </button>
@@ -527,6 +531,12 @@
       </div>
 
       <div class="bg-white border border-gray-200/80 shadow-institutional rounded-2xl p-6 sm:p-8 space-y-6">
+
+        <!-- Stitched Multi-File Summary Pill (shown when files_merged.length > 1) -->
+        <div id="merged-files-pill" class="hidden flex items-start gap-2.5 px-4 py-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80 text-xs sm:text-sm text-emerald-950">
+          <i data-lucide="layers" class="w-4 h-4 text-brand shrink-0 mt-0.5" aria-hidden="true"></i>
+          <p id="merged-files-text" class="leading-relaxed min-w-0"></p>
+        </div>
 
         <!-- Summary Banner -->
         <div class="p-4 sm:p-5 rounded-xl bg-emerald-50/85 border border-emerald-200 flex items-start gap-3">
@@ -744,7 +754,8 @@
   <script>
     (() => {
       const API_BASE = 'https://app.adstocklabs.com';
-      const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
+      const MAX_FILES = 8;
+      const MAX_TOTAL_BYTES = 10 * 1024 * 1024; // 10 MB total
       const ALLOWED_EXTENSIONS = ['.csv', '.xlsx', '.xls'];
       const POLL_INTERVAL_MS = 1500;
       const MAX_CONSECUTIVE_POLL_ERRORS = 6;
@@ -752,7 +763,7 @@
       // Application State
       const state = {
         email: '',
-        file: null,
+        files: [],
         uploadId: null,
         detectedChannels: [],
         selectedChannels: new Set(),
@@ -761,6 +772,7 @@
         weeksCount: 0,
         startDate: '',
         endDate: '',
+        filesMerged: [],
         readiness: null,
         recommendedTests: [],
         driveConfig: null,
@@ -785,10 +797,11 @@
         emailInput: document.getElementById('work-email'),
         fileInput: document.getElementById('data-file'),
         dropzoneLabel: document.getElementById('dropzone-label'),
-        selectedFileCard: document.getElementById('selected-file-card'),
-        selectedFileName: document.getElementById('selected-file-name'),
-        selectedFileMeta: document.getElementById('selected-file-meta'),
-        clearFileBtn: document.getElementById('clear-file-btn'),
+        selectedFilesPanel: document.getElementById('selected-files-panel'),
+        selectedFilesList: document.getElementById('selected-files-list'),
+        selectedFilesSummary: document.getElementById('selected-files-summary'),
+        addMoreFilesBtn: document.getElementById('add-more-files-btn'),
+        clearFilesBtn: document.getElementById('clear-files-btn'),
         uploadSubmitBtn: document.getElementById('upload-submit-btn'),
         uploadBtnLabel: document.getElementById('upload-btn-label'),
         uploadBtnArrow: document.getElementById('upload-btn-arrow'),
@@ -808,6 +821,8 @@
         step1ErrorColumns: document.getElementById('step-1-error-columns'),
 
         mappingForm: document.getElementById('mapping-form'),
+        mergedFilesPill: document.getElementById('merged-files-pill'),
+        mergedFilesText: document.getElementById('merged-files-text'),
         mappingSummaryBanner: document.getElementById('mapping-summary-banner'),
         targetMetricSelect: document.getElementById('target-metric-select'),
         channelCheckboxList: document.getElementById('channel-checkbox-list'),
@@ -1023,60 +1038,126 @@
         renderIcons();
       }
 
-      function setSelectedFile(file) {
-        clearStep1Error();
-        if (!file) {
-          state.file = null;
-          els.fileInput.value = '';
-          els.selectedFileCard.classList.add('hidden');
+      function getUploadButtonLabel() {
+        const n = state.files.length;
+        if (n === 1) return 'Analyze File';
+        if (n > 1) return `Analyze ${n} Files`;
+        return 'Analyze Files';
+      }
+
+      function renderSelectedFiles() {
+        els.selectedFilesList.innerHTML = '';
+
+        if (state.files.length === 0) {
+          els.selectedFilesPanel.classList.add('hidden');
+          els.uploadBtnLabel.textContent = getUploadButtonLabel();
           return;
         }
 
-        const ext = getFileExtension(file.name);
-        if (!ALLOWED_EXTENSIONS.includes(ext)) {
-          state.file = null;
-          els.fileInput.value = '';
-          els.selectedFileCard.classList.add('hidden');
-          showStep1Error(
-            'Unsupported file format',
-            `"${file.name}" is not a supported spreadsheet. Please upload a .csv, .xlsx, or .xls file.`
-          );
-          return;
-        }
+        const totalBytes = state.files.reduce((sum, f) => sum + f.size, 0);
 
-        if (file.size > MAX_FILE_BYTES) {
-          state.file = null;
-          els.fileInput.value = '';
-          els.selectedFileCard.classList.add('hidden');
-          showStep1Error(
-            'File exceeds the 5 MB limit',
-            `"${file.name}" is ${formatBytes(file.size)}. Please aggregate your data to weekly or daily totals (under 5 MB) and try again.`
-          );
-          return;
-        }
+        state.files.forEach((file, idx) => {
+          const chip = document.createElement('div');
+          chip.className = 'inline-flex items-center gap-2 max-w-full pl-3 pr-1.5 py-1.5 rounded-lg bg-white border border-emerald-200 shadow-subtle';
 
-        if (file.size === 0) {
-          state.file = null;
-          els.fileInput.value = '';
-          els.selectedFileCard.classList.add('hidden');
-          showStep1Error('Empty file', `"${file.name}" appears to be empty. Please choose a file containing spend and outcome rows.`);
-          return;
-        }
+          const icon = document.createElement('i');
+          icon.setAttribute('data-lucide', 'file-spreadsheet');
+          icon.className = 'w-4 h-4 text-brand shrink-0';
+          icon.setAttribute('aria-hidden', 'true');
 
-        state.file = file;
-        els.selectedFileName.textContent = file.name;
-        els.selectedFileMeta.textContent = `${formatBytes(file.size)} · ${ext.replace('.', '').toUpperCase()}`;
-        els.selectedFileCard.classList.remove('hidden');
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'text-xs font-semibold text-gray-900 truncate max-w-[180px] sm:max-w-[240px]';
+          nameSpan.title = file.name;
+          nameSpan.textContent = file.name;
+
+          const sizeSpan = document.createElement('span');
+          sizeSpan.className = 'text-[11px] font-mono text-gray-500 shrink-0';
+          sizeSpan.textContent = formatBytes(file.size);
+
+          const removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'inline-flex items-center justify-center w-6 h-6 rounded-md text-gray-400 hover:text-red-700 hover:bg-red-50 transition-colors cursor-pointer shrink-0';
+          removeBtn.setAttribute('aria-label', `Remove ${file.name}`);
+          removeBtn.textContent = '×';
+          removeBtn.addEventListener('click', () => {
+            clearStep1Error();
+            state.files.splice(idx, 1);
+            renderSelectedFiles();
+          });
+
+          chip.appendChild(icon);
+          chip.appendChild(nameSpan);
+          chip.appendChild(sizeSpan);
+          chip.appendChild(removeBtn);
+          els.selectedFilesList.appendChild(chip);
+        });
+
+        els.selectedFilesSummary.textContent = `${state.files.length} ${state.files.length === 1 ? 'file' : 'files'} · ${formatBytes(totalBytes)} total`;
+        els.addMoreFilesBtn.classList.toggle('hidden', state.files.length >= MAX_FILES);
+        els.selectedFilesPanel.classList.remove('hidden');
+        els.uploadBtnLabel.textContent = getUploadButtonLabel();
         renderIcons();
       }
 
+      function addSelectedFiles(fileList) {
+        clearStep1Error();
+        const incoming = Array.from(fileList || []);
+        if (incoming.length === 0) return;
+
+        const nextFiles = [...state.files];
+        const errors = [];
+
+        for (const file of incoming) {
+          const ext = getFileExtension(file.name);
+          if (!ALLOWED_EXTENSIONS.includes(ext)) {
+            errors.push(`"${file.name}" is not a supported format (.csv, .xlsx, or .xls).`);
+            continue;
+          }
+          if (file.size === 0) {
+            errors.push(`"${file.name}" is empty.`);
+            continue;
+          }
+          const duplicate = nextFiles.some(
+            (existing) => existing.name === file.name && existing.size === file.size && existing.lastModified === file.lastModified
+          );
+          if (duplicate) continue;
+
+          if (nextFiles.length >= MAX_FILES) {
+            errors.push(`You can upload up to ${MAX_FILES} files at a time.`);
+            break;
+          }
+
+          const projectedTotal = nextFiles.reduce((sum, f) => sum + f.size, 0) + file.size;
+          if (projectedTotal > MAX_TOTAL_BYTES) {
+            errors.push(`Adding "${file.name}" exceeds the 10 MB total limit.`);
+            continue;
+          }
+
+          nextFiles.push(file);
+        }
+
+        state.files = nextFiles;
+        els.fileInput.value = '';
+        renderSelectedFiles();
+
+        if (errors.length > 0) {
+          showStep1Error('Some files could not be added', errors.join(' '));
+        }
+      }
+
       els.fileInput.addEventListener('change', (e) => {
-        const file = e.target.files?.[0] || null;
-        setSelectedFile(file);
+        addSelectedFiles(e.target.files);
       });
 
-      els.clearFileBtn.addEventListener('click', () => {
-        setSelectedFile(null);
+      els.addMoreFilesBtn.addEventListener('click', () => {
+        els.fileInput.click();
+      });
+
+      els.clearFilesBtn.addEventListener('click', () => {
+        clearStep1Error();
+        state.files = [];
+        els.fileInput.value = '';
+        renderSelectedFiles();
         els.fileInput.focus();
       });
 
@@ -1101,9 +1182,8 @@
         e.preventDefault();
         e.stopPropagation();
         els.dropzoneLabel.classList.remove('dropzone-active');
-        const droppedFile = e.dataTransfer?.files?.[0] || null;
-        if (droppedFile) {
-          setSelectedFile(droppedFile);
+        if (e.dataTransfer?.files?.length) {
+          addSelectedFiles(e.dataTransfer.files);
         }
       });
 
@@ -1113,7 +1193,9 @@
         els.driveLinkSubmitBtn.disabled = loading;
 
         const isUpload = loading && source === 'upload';
-        els.uploadBtnLabel.textContent = isUpload ? (customLabel || 'Inspecting file…') : 'Inspect Columns & Continue';
+        els.uploadBtnLabel.textContent = isUpload
+          ? (customLabel || (state.files.length > 1 ? `Stitching & inspecting ${state.files.length} files…` : 'Inspecting file…'))
+          : getUploadButtonLabel();
         els.uploadBtnArrow.classList.toggle('hidden', isUpload);
         els.uploadBtnSpinner.classList.toggle('hidden', !isUpload);
 
@@ -1153,6 +1235,7 @@
         state.weeksCount = parsed.weeksCount;
         state.startDate = parsed.startDate;
         state.endDate = parsed.endDate;
+        state.filesMerged = parsed.filesMerged;
         state.readiness = parsed.readiness;
         state.recommendedTests = parsed.recommendedTests;
         state.selectedChannels = new Set(
@@ -1216,6 +1299,11 @@
         const startDate = data.start_date || data.date_start || data.min_date || data.date_range?.start || '';
         const endDate = data.end_date || data.date_end || data.max_date || data.date_range?.end || '';
 
+        const rawMerged = Array.isArray(data.files_merged) ? data.files_merged : [];
+        const filesMerged = rawMerged
+          .map((item) => (typeof item === 'string' ? item : item?.file_name || item?.name || ''))
+          .filter(Boolean);
+
         const readiness = data.readiness && typeof data.readiness === 'object' ? data.readiness : null;
         const rawTests = Array.isArray(data.recommended_tests)
           ? data.recommended_tests
@@ -1232,6 +1320,7 @@
           weeksCount,
           startDate,
           endDate,
+          filesMerged,
           readiness,
           recommendedTests,
         };
@@ -1245,10 +1334,10 @@
         if (!requireValidEmail()) return;
 
         // Validate file presence
-        if (!state.file) {
+        if (state.files.length === 0) {
           showStep1Error(
-            'No file selected',
-            'Please drop a .csv, .xlsx, or .xls marketing spend file before continuing.'
+            'No files selected',
+            'Please drop one or more .csv, .xlsx, or .xls marketing spend files before continuing.'
           );
           els.fileInput.focus();
           return;
@@ -1259,7 +1348,7 @@
         try {
           const formData = new FormData();
           formData.append('email', state.email);
-          formData.append('file', state.file);
+          state.files.forEach((f) => formData.append('files', f));
 
           const res = await fetch(`${API_BASE}/api/drop/parse`, {
             method: 'POST',
@@ -1439,34 +1528,57 @@
                   .setMimeTypes(mimeTypes);
 
                 const builder = new window.google.picker.PickerBuilder()
+                  .enableFeature(window.google.picker.Feature.MULTISELECT_ENABLED)
                   .addView(docsView)
                   .setOAuthToken(accessToken)
                   .setDeveloperKey(state.driveConfig.apiKey)
                   .setOrigin(`${window.location.protocol}//${window.location.host}`)
-                  .setTitle('Choose a marketing spend spreadsheet')
+                  .setTitle('Choose one or more marketing spend spreadsheets')
                   .setCallback((pickerData) => {
                     if (pickerData.action === window.google.picker.Action.CANCEL) {
                       setStep1Busy(false);
                       return;
                     }
                     if (pickerData.action === window.google.picker.Action.PICKED) {
-                      const doc = pickerData.docs?.[0];
-                      if (!doc || !doc.id) {
+                      const docs = Array.isArray(pickerData.docs) ? pickerData.docs.filter((d) => d && d.id) : [];
+                      if (docs.length === 0) {
                         setStep1Busy(false);
-                        showStep1Error('No file selected', 'Please choose a spreadsheet from Google Drive to continue.');
+                        showStep1Error('No files selected', 'Please choose one or more spreadsheets from Google Drive to continue.');
                         return;
                       }
-                      submitParseDrive(
-                        {
-                          email: state.email,
-                          source: 'picker',
-                          file_id: doc.id,
-                          access_token: accessToken,
-                          mime_type: doc.mimeType || '',
-                          file_name: doc.name || '',
-                        },
-                        'picker'
-                      );
+                      if (docs.length > MAX_FILES) {
+                        setStep1Busy(false);
+                        showStep1Error(
+                          `Too many files selected`,
+                          `Please select up to ${MAX_FILES} spreadsheets at a time (you selected ${docs.length}).`
+                        );
+                        return;
+                      }
+
+                      const mappedFiles = docs.map((d) => ({
+                        file_id: d.id,
+                        mime_type: d.mimeType || '',
+                        file_name: d.name || '',
+                      }));
+
+                      const payload = docs.length === 1
+                        ? {
+                            email: state.email,
+                            source: 'picker',
+                            file_id: mappedFiles[0].file_id,
+                            mime_type: mappedFiles[0].mime_type,
+                            file_name: mappedFiles[0].file_name,
+                            files: mappedFiles,
+                            access_token: accessToken,
+                          }
+                        : {
+                            email: state.email,
+                            source: 'picker',
+                            files: mappedFiles,
+                            access_token: accessToken,
+                          };
+
+                      submitParseDrive(payload, 'picker');
                     }
                   });
 
@@ -1786,6 +1898,33 @@
         els.recommendedTestsCard.classList.remove('hidden');
       }
 
+      function renderMergedFilesPill() {
+        const merged = Array.isArray(state.filesMerged) ? state.filesMerged : [];
+        els.mergedFilesText.innerHTML = '';
+
+        if (merged.length <= 1) {
+          els.mergedFilesPill.classList.add('hidden');
+          return;
+        }
+
+        const lead = document.createElement('span');
+        lead.className = 'font-semibold text-brand';
+        lead.textContent = `Combined ${merged.length} files by week: `;
+        els.mergedFilesText.appendChild(lead);
+
+        merged.forEach((fileName, idx) => {
+          if (idx > 0) {
+            els.mergedFilesText.appendChild(document.createTextNode(', '));
+          }
+          const span = document.createElement('span');
+          span.className = 'font-mono text-emerald-900';
+          span.textContent = String(fileName);
+          els.mergedFilesText.appendChild(span);
+        });
+
+        els.mergedFilesPill.classList.remove('hidden');
+      }
+
       function renderStep2() {
         clearStep2Error();
 
@@ -1799,6 +1938,7 @@
           els.targetMetricSelect.appendChild(opt);
         });
 
+        renderMergedFilesPill();
         renderChannelCheckboxes();
         renderReadinessCard();
         renderRecommendedTestsCard();
