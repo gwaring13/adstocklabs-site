@@ -177,6 +177,7 @@
 
     /* Form Controls — Modern Web Guidance */
     input[type="email"],
+    input[type="url"],
     select {
       font: inherit;
       font-size: max(1rem, 1em);
@@ -451,6 +452,64 @@
           </div>
 
         </form>
+
+        <!-- Clean Divider: Google Drive / Sheets Import Options -->
+        <div class="relative flex items-center py-1" role="separator">
+          <div class="flex-grow border-t border-gray-200"></div>
+          <span class="mx-3 shrink-0 text-xs font-medium text-gray-500">or bring it in from Google Drive</span>
+          <div class="flex-grow border-t border-gray-200"></div>
+        </div>
+
+        <div class="space-y-4">
+          <!-- Option A: Choose from Google Drive (shown only when /api/drop/drive-config returns enabled: true) -->
+          <button
+            type="button"
+            id="drive-picker-btn"
+            class="hidden w-full inline-flex items-center justify-center gap-2.5 px-5 py-3 min-h-[48px] rounded-xl font-semibold text-sm text-gray-800 bg-ivory-50 hover:bg-emerald-50/50 border border-gray-300 hover:border-brand/60 shadow-subtle transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            <span id="drive-picker-icon" class="inline-flex shrink-0" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg">
+                <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
+                <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
+                <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
+                <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
+                <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
+                <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
+              </svg>
+            </span>
+            <span id="drive-picker-spinner" class="hidden inline-flex"><i data-lucide="loader-2" class="w-4 h-4 animate-spin text-brand" aria-hidden="true"></i></span>
+            <span id="drive-picker-label">Choose from Google Drive</span>
+          </button>
+
+          <!-- Option B: Paste a Google Sheets / Drive link -->
+          <form id="drive-link-form" method="POST" action="https://app.adstocklabs.com/api/drop/parse-drive" novalidate class="space-y-1.5">
+            <label for="drive-link-input" class="block text-xs font-semibold text-gray-700">
+              Google Sheets or Drive link
+            </label>
+            <div class="flex flex-col sm:flex-row gap-2.5">
+              <input
+                type="url"
+                id="drive-link-input"
+                name="url"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                enterkeyhint="go"
+                placeholder='Paste a Google Sheets link (set to "Anyone with the link")'
+                class="flex-1 rounded-xl bg-ivory-50 border border-gray-300 px-4 py-3 text-gray-900 placeholder:text-gray-400 focus:border-brand focus:bg-white transition-colors"
+              >
+              <button
+                type="submit"
+                id="drive-link-submit-btn"
+                class="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-xl font-bold text-sm text-white bg-brand hover:bg-brand-dark shadow-subtle transition-all whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
+              >
+                <span id="drive-link-btn-label">Load Sheet</span>
+                <span id="drive-link-btn-spinner" class="hidden inline-flex"><i data-lucide="loader-2" class="w-4 h-4 animate-spin" aria-hidden="true"></i></span>
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </section>
 
@@ -704,6 +763,7 @@
         endDate: '',
         readiness: null,
         recommendedTests: [],
+        driveConfig: null,
         sessionId: null,
         pollTimer: null,
         pollErrors: 0,
@@ -733,6 +793,15 @@
         uploadBtnLabel: document.getElementById('upload-btn-label'),
         uploadBtnArrow: document.getElementById('upload-btn-arrow'),
         uploadBtnSpinner: document.getElementById('upload-btn-spinner'),
+        drivePickerBtn: document.getElementById('drive-picker-btn'),
+        drivePickerIcon: document.getElementById('drive-picker-icon'),
+        drivePickerSpinner: document.getElementById('drive-picker-spinner'),
+        drivePickerLabel: document.getElementById('drive-picker-label'),
+        driveLinkForm: document.getElementById('drive-link-form'),
+        driveLinkInput: document.getElementById('drive-link-input'),
+        driveLinkSubmitBtn: document.getElementById('drive-link-submit-btn'),
+        driveLinkBtnLabel: document.getElementById('drive-link-btn-label'),
+        driveLinkBtnSpinner: document.getElementById('drive-link-btn-spinner'),
         step1Error: document.getElementById('step-1-error'),
         step1ErrorTitle: document.getElementById('step-1-error-title'),
         step1ErrorDetail: document.getElementById('step-1-error-detail'),
@@ -1038,11 +1107,60 @@
         }
       });
 
-      function setUploadLoading(loading) {
+      function setStep1Busy(loading, source = 'upload', customLabel = '') {
         els.uploadSubmitBtn.disabled = loading;
-        els.uploadBtnLabel.textContent = loading ? 'Inspecting file…' : 'Inspect Columns & Continue';
-        els.uploadBtnArrow.classList.toggle('hidden', loading);
-        els.uploadBtnSpinner.classList.toggle('hidden', !loading);
+        els.drivePickerBtn.disabled = loading;
+        els.driveLinkSubmitBtn.disabled = loading;
+
+        const isUpload = loading && source === 'upload';
+        els.uploadBtnLabel.textContent = isUpload ? (customLabel || 'Inspecting file…') : 'Inspect Columns & Continue';
+        els.uploadBtnArrow.classList.toggle('hidden', isUpload);
+        els.uploadBtnSpinner.classList.toggle('hidden', !isUpload);
+
+        const isPicker = loading && source === 'picker';
+        els.drivePickerLabel.textContent = isPicker ? (customLabel || 'Loading from Google Drive…') : 'Choose from Google Drive';
+        els.drivePickerIcon.classList.toggle('hidden', isPicker);
+        els.drivePickerSpinner.classList.toggle('hidden', !isPicker);
+
+        const isLink = loading && source === 'link';
+        els.driveLinkBtnLabel.textContent = isLink ? (customLabel || 'Loading…') : 'Load Sheet';
+        els.driveLinkBtnSpinner.classList.toggle('hidden', !isLink);
+      }
+
+      function requireValidEmail() {
+        const emailVal = els.emailInput.value.trim();
+        if (!emailVal || !els.emailInput.checkValidity()) {
+          els.emailInput.classList.add('user-invalid-fallback');
+          dirtyState.set(els.emailInput, { hasInteracted: true, hasBlurred: true });
+          syncFieldAria(els.emailInput, true);
+          els.emailInput.focus();
+          return null;
+        }
+        state.email = emailVal;
+        return emailVal;
+      }
+
+      function handleParsedResponse(json) {
+        const parsed = normalizeParseResponse(json);
+        if (!parsed.uploadId) {
+          throw new Error('The server did not return an upload identifier. Please try again.');
+        }
+
+        state.uploadId = parsed.uploadId;
+        state.detectedChannels = parsed.detectedChannels;
+        state.targetMetric = parsed.targetMetric;
+        state.candidateTargets = parsed.candidateTargets;
+        state.weeksCount = parsed.weeksCount;
+        state.startDate = parsed.startDate;
+        state.endDate = parsed.endDate;
+        state.readiness = parsed.readiness;
+        state.recommendedTests = parsed.recommendedTests;
+        state.selectedChannels = new Set(
+          parsed.detectedChannels.filter((col) => col !== parsed.targetMetric)
+        );
+
+        renderStep2();
+        setStep(2);
       }
 
       async function extractErrorPayload(response) {
@@ -1124,14 +1242,7 @@
         clearStep1Error();
 
         // Validate email
-        const emailVal = els.emailInput.value.trim();
-        if (!emailVal || !els.emailInput.checkValidity()) {
-          els.emailInput.classList.add('user-invalid-fallback');
-          dirtyState.set(els.emailInput, { hasInteracted: true, hasBlurred: true });
-          syncFieldAria(els.emailInput, false);
-          els.emailInput.focus();
-          return;
-        }
+        if (!requireValidEmail()) return;
 
         // Validate file presence
         if (!state.file) {
@@ -1143,8 +1254,7 @@
           return;
         }
 
-        state.email = emailVal;
-        setUploadLoading(true);
+        setStep1Busy(true, 'upload');
 
         try {
           const formData = new FormData();
@@ -1165,40 +1275,253 @@
                 : detail,
               piiCols
             );
-            setUploadLoading(false);
             return;
           }
 
           const json = await res.json();
-          const parsed = normalizeParseResponse(json);
-
-          if (!parsed.uploadId) {
-            throw new Error('The server did not return an upload identifier. Please try again.');
-          }
-
-          state.uploadId = parsed.uploadId;
-          state.detectedChannels = parsed.detectedChannels;
-          state.targetMetric = parsed.targetMetric;
-          state.candidateTargets = parsed.candidateTargets;
-          state.weeksCount = parsed.weeksCount;
-          state.startDate = parsed.startDate;
-          state.endDate = parsed.endDate;
-          state.readiness = parsed.readiness;
-          state.recommendedTests = parsed.recommendedTests;
-          state.selectedChannels = new Set(
-            parsed.detectedChannels.filter((col) => col !== parsed.targetMetric)
-          );
-
-          renderStep2();
-          setStep(2);
+          handleParsedResponse(json);
         } catch (err) {
           showStep1Error(
             'Upload failed',
             err?.message || 'A network error occurred while uploading your file. Please check your connection and try again.'
           );
         } finally {
-          setUploadLoading(false);
+          setStep1Busy(false);
         }
+      });
+
+      // =======================================================================
+      // STEP 1 (GOOGLE DRIVE PICKER & SHEETS LINK)
+      // =======================================================================
+      const scriptPromises = new Map();
+
+      function loadExternalScript(src) {
+        if (scriptPromises.has(src)) return scriptPromises.get(src);
+        const promise = new Promise((resolve, reject) => {
+          const existing = document.querySelector(`script[src="${src}"]`);
+          if (existing && existing.dataset.loaded === 'true') {
+            resolve();
+            return;
+          }
+          const script = existing || document.createElement('script');
+          script.src = src;
+          script.async = true;
+          script.defer = true;
+          script.addEventListener('load', () => {
+            script.dataset.loaded = 'true';
+            resolve();
+          }, { once: true });
+          script.addEventListener('error', () => {
+            scriptPromises.delete(src);
+            reject(new Error(`Could not load ${src}. Please check your connection or ad blocker.`));
+          }, { once: true });
+          if (!existing) document.head.appendChild(script);
+        });
+        scriptPromises.set(src, promise);
+        return promise;
+      }
+
+      function ensureGooglePickerReady() {
+        return Promise.all([
+          loadExternalScript('https://accounts.google.com/gsi/client'),
+          loadExternalScript('https://apis.google.com/js/api.js'),
+        ]).then(() => new Promise((resolve, reject) => {
+          if (!window.gapi || !window.google?.accounts?.oauth2) {
+            reject(new Error('Google Drive integration failed to initialize. Please try pasting a link instead.'));
+            return;
+          }
+          if (window.google?.picker) {
+            resolve();
+            return;
+          }
+          window.gapi.load('picker', {
+            callback: () => resolve(),
+            onerror: () => reject(new Error('Google Picker failed to load. Please try pasting a link instead.')),
+            timeout: 10000,
+            ontimeout: () => reject(new Error('Google Picker timed out while loading. Please try again.')),
+          });
+        }));
+      }
+
+      async function submitParseDrive(payload, source) {
+        clearStep1Error();
+        setStep1Busy(true, source, source === 'picker' ? 'Importing from Google Drive…' : 'Loading Sheet…');
+
+        try {
+          const res = await fetch(`${API_BASE}/api/drop/parse-drive`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+
+          if (!res.ok) {
+            const { detail, piiCols, isPii } = await extractErrorPayload(res);
+            showStep1Error(
+              isPii ? 'Spreadsheet rejected — potential PII detected' : 'Could not load Google Drive file',
+              isPii
+                ? `${detail} Please remove any customer-level or personal identifier columns and try again with aggregate spend/outcome data only.`
+                : detail,
+              piiCols
+            );
+            return;
+          }
+
+          const json = await res.json();
+          handleParsedResponse(json);
+        } catch (err) {
+          showStep1Error(
+            'Import failed',
+            err?.message || 'A network error occurred while importing from Google Drive. Please check your connection and try again.'
+          );
+        } finally {
+          setStep1Busy(false);
+        }
+      }
+
+      async function initDriveConfig() {
+        try {
+          const res = await fetch(`${API_BASE}/api/drop/drive-config`, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' },
+          });
+          if (!res.ok) return;
+          const cfg = await res.json();
+          if (cfg && cfg.enabled === true && cfg.client_id && cfg.api_key) {
+            state.driveConfig = {
+              clientId: cfg.client_id,
+              apiKey: cfg.api_key,
+              appId: cfg.app_id || '',
+            };
+            els.drivePickerBtn.classList.remove('hidden');
+          }
+        } catch {
+          // Keep Google Drive Picker button hidden cleanly if config is unavailable
+        }
+      }
+
+      els.drivePickerBtn.addEventListener('click', async () => {
+        clearStep1Error();
+        if (!state.driveConfig) return;
+        if (!requireValidEmail()) return;
+
+        setStep1Busy(true, 'picker', 'Opening Google Drive…');
+
+        try {
+          await ensureGooglePickerReady();
+
+          const tokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: state.driveConfig.clientId,
+            scope: 'https://www.googleapis.com/auth/drive.file',
+            callback: (tokenResponse) => {
+              if (!tokenResponse || tokenResponse.error || !tokenResponse.access_token) {
+                setStep1Busy(false);
+                if (tokenResponse?.error && tokenResponse.error !== 'access_denied') {
+                  showStep1Error(
+                    'Google sign-in did not complete',
+                    'Please allow access to choose a spreadsheet, or paste a Google Sheets link below.'
+                  );
+                }
+                return;
+              }
+
+              const accessToken = tokenResponse.access_token;
+              try {
+                const mimeTypes = [
+                  'application/vnd.google-apps.spreadsheet',
+                  'text/csv',
+                  'application/csv',
+                  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                  'application/vnd.ms-excel',
+                ].join(',');
+
+                const docsView = new window.google.picker.DocsView(window.google.picker.ViewId.DOCS)
+                  .setIncludeFolders(true)
+                  .setMimeTypes(mimeTypes);
+
+                const builder = new window.google.picker.PickerBuilder()
+                  .addView(docsView)
+                  .setOAuthToken(accessToken)
+                  .setDeveloperKey(state.driveConfig.apiKey)
+                  .setOrigin(`${window.location.protocol}//${window.location.host}`)
+                  .setTitle('Choose a marketing spend spreadsheet')
+                  .setCallback((pickerData) => {
+                    if (pickerData.action === window.google.picker.Action.CANCEL) {
+                      setStep1Busy(false);
+                      return;
+                    }
+                    if (pickerData.action === window.google.picker.Action.PICKED) {
+                      const doc = pickerData.docs?.[0];
+                      if (!doc || !doc.id) {
+                        setStep1Busy(false);
+                        showStep1Error('No file selected', 'Please choose a spreadsheet from Google Drive to continue.');
+                        return;
+                      }
+                      submitParseDrive(
+                        {
+                          email: state.email,
+                          source: 'picker',
+                          file_id: doc.id,
+                          access_token: accessToken,
+                          mime_type: doc.mimeType || '',
+                          file_name: doc.name || '',
+                        },
+                        'picker'
+                      );
+                    }
+                  });
+
+                if (state.driveConfig.appId) {
+                  builder.setAppId(String(state.driveConfig.appId));
+                }
+
+                builder.build().setVisible(true);
+              } catch (pickerErr) {
+                setStep1Busy(false);
+                showStep1Error(
+                  'Could not open Google Picker',
+                  pickerErr?.message || 'Please try again or paste a Google Sheets link below.'
+                );
+              }
+            },
+            error_callback: () => {
+              setStep1Busy(false);
+            },
+          });
+
+          tokenClient.requestAccessToken({ prompt: '' });
+        } catch (err) {
+          setStep1Busy(false);
+          showStep1Error(
+            'Could not connect to Google Drive',
+            err?.message || 'Please try again or paste a Google Sheets link below.'
+          );
+        }
+      });
+
+      els.driveLinkForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearStep1Error();
+
+        if (!requireValidEmail()) return;
+
+        const urlVal = els.driveLinkInput.value.trim();
+        if (!urlVal) {
+          showStep1Error(
+            'No link provided',
+            'Please paste a Google Sheets or Google Drive link (set to "Anyone with the link") before clicking Load Sheet.'
+          );
+          els.driveLinkInput.focus();
+          return;
+        }
+
+        await submitParseDrive(
+          {
+            email: state.email,
+            source: 'link',
+            url: urlVal,
+          },
+          'link'
+        );
       });
 
       // =======================================================================
@@ -1695,8 +2018,9 @@
         setStep(1);
       });
 
-      // Initial icon render
+      // Initial icon render & Drive Picker capability check
       renderIcons();
+      initDriveConfig();
     })();
   </script>
 </body>
