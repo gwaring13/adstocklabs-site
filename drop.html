@@ -1556,10 +1556,11 @@
           const allStripped = [];
 
           for (const doc of docs) {
+            const fileId = doc.id;
             const isGoogleSheet = doc.mimeType === 'application/vnd.google-apps.spreadsheet';
             const driveUrl = isGoogleSheet
-              ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(doc.id)}/export?mimeType=text/csv`
-              : `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(doc.id)}?alt=media`;
+              ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=text/csv`
+              : `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
 
             const driveRes = await fetch(driveUrl, {
               method: 'GET',
@@ -1567,6 +1568,14 @@
             });
 
             if (!driveRes.ok) {
+              const errBody = await driveRes.text().catch(() => '');
+              console.warn('[Adstock Drive Download Error]', {
+                fileId,
+                fileName: doc.name || '',
+                mimeType: doc.mimeType || '',
+                status: driveRes.status,
+                body: errBody,
+              });
               throw new Error(
                 `Could not download "${doc.name || 'selected file'}" from Google Drive (status ${driveRes.status}). Please make sure you have access to it and try again.`
               );
@@ -1658,12 +1667,15 @@
                   .setIncludeFolders(true)
                   .setMimeTypes(mimeTypes);
 
+                const appId = String(state.driveConfig.clientId || '').split('-')[0];
+
                 const builder = new window.google.picker.PickerBuilder()
                   .enableFeature(window.google.picker.Feature.MULTISELECT_ENABLED)
                   .addView(docsView)
+                  .setAppId(appId)
                   .setOAuthToken(accessToken)
                   .setDeveloperKey(state.driveConfig.apiKey)
-                  .setOrigin(`${window.location.protocol}//${window.location.host}`)
+                  .setOrigin(window.location.protocol + '//' + window.location.host)
                   .setTitle('Choose one or more marketing spend spreadsheets')
                   .setCallback((pickerData) => {
                     if (pickerData.action === window.google.picker.Action.CANCEL) {
@@ -1689,10 +1701,6 @@
                       fetchAndImportDriveFiles(docs, accessToken);
                     }
                   });
-
-                if (state.driveConfig.appId) {
-                  builder.setAppId(String(state.driveConfig.appId));
-                }
 
                 builder.build().setVisible(true);
               } catch (pickerErr) {
